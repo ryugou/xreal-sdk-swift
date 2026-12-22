@@ -35,12 +35,6 @@ final class MockGlasses: @unchecked Sendable {
         case coalesced(Int)
     }
 
-    struct Pause: Sendable, Equatable {
-        var afterFrames: Int
-        /// 送らない間です。`nil` なら次の開始まで送りません。
-        var duration: TimeInterval?
-    }
-
     struct Behavior: Sendable, Equatable {
         var startReply: StartReply = .accept
         var stopReply: StopReply = .accept
@@ -48,8 +42,8 @@ final class MockGlasses: @unchecked Sendable {
         var frameInterval: TimeInterval = 1.0 / 30
         /// 開始を受け付けてから最初のコマを送るまでの間です。
         var firstFrameDelay: TimeInterval = 0
-        /// 一度だけ、開始からこのコマ数を送ったら映像を止めます。
-        var pause: Pause?
+        /// 一度だけ、開始からこのコマ数を送ったら映像を止めます。次の開始か `resumeVideo()` まで送りません。
+        var pauseAfterFrames: Int?
         /// 一度だけ、開始からこのコマ数を送ったら映像の接続を閉じます。
         var closeVideoAfterFrames: Int?
         /// 一度だけ、開始からこのコマ数を送ったら、上限を超える長さの見出しを送ります。
@@ -68,7 +62,7 @@ final class MockGlasses: @unchecked Sendable {
     /// 上限を超える長さです。
     static let corruptLength: UInt32 = 0xFFFF_FFF0
 
-    private let clip: HEVCTestEncoder.Clip
+    private let clip: HEVCTestClip
     private let queue = DispatchQueue(label: "mock.glasses")
     private let frameMessages: [Data]
 
@@ -90,11 +84,11 @@ final class MockGlasses: @unchecked Sendable {
     private var headerPending = false
     private var streamFrames = 0
     private var nextFrame = 0
-    private var heldUntil: Date?
-    private var heldUntilRestart = false
+    /// 映像を止めています。
+    private var held = false
     private var timer: DispatchSourceTimer?
 
-    init(clip: HEVCTestEncoder.Clip) {
+    init(clip: HEVCTestClip) {
         self.clip = clip
         frameMessages = clip.frameMessages
     }
@@ -134,6 +128,11 @@ final class MockGlasses: @unchecked Sendable {
             controlListener = nil
             dropConnections()
         }
+    }
+
+    /// `pauseAfterFrames` で止めた映像を、同じ接続のまま送り直します。
+    func resumeVideo() {
+        queue.sync { held = false }
     }
 
     /// 制御の接続だけを閉じます。映像は送り続けます。
@@ -340,8 +339,7 @@ final class MockGlasses: @unchecked Sendable {
         headerPending = true
         streamFrames = 0
         nextFrame = 0
-        heldUntil = nil
-        heldUntilRestart = false
+        held = false
         timer?.cancel()
         let source = DispatchSource.makeTimerSource(queue: queue)
         source.schedule(deadline: .now() + behavior.firstFrameDelay, repeating: behavior.frameInterval)
@@ -358,7 +356,7 @@ final class MockGlasses: @unchecked Sendable {
     }
 
     private func sendNext() {
-        guard streaming, let video = currentVideo, !isHeld(), !triggerOneShot(on: video) else { return }
+        guard streaming, !held, let video = currentVideo, !triggerOneShot(on: video) else { return }
         var messages: [Data] = []
         if headerPending {
             headerPending = false
@@ -392,19 +390,11 @@ final class MockGlasses: @unchecked Sendable {
         }
     }
 
-    private func isHeld() -> Bool {
-        if heldUntilRestart { return true }
-        guard let until = heldUntil else { return false }
-        if Date() < until { return true }
-        heldUntil = nil
-        return false
-    }
-
     /// 一度だけの仕掛け（止める・閉じる・壊す）を、決めたコマ数に達したら動かします。動かしたら `true` を返します。
     private func triggerOneShot(on video: NWConnection) -> Bool {
-        if let pause = behavior.pause, streamFrames >= pause.afterFrames {
-            behavior.pause = nil
-            if let duration = pause.duration { heldUntil = Date().addingTimeInterval(duration) } else { heldUntilRestart = true }
+        if let limit = behavior.pauseAfterFrames, streamFrames >= limit {
+            behavior.pauseAfterFrames = nil
+            held = true
             return true
         }
         if let limit = behavior.closeVideoAfterFrames, streamFrames >= limit {
@@ -419,7 +409,7 @@ final class MockGlasses: @unchecked Sendable {
             header.appendBigEndian(EyeProtocol.videoKind)
             header.appendBigEndian(Self.corruptLength)
             video.send(content: header, completion: .idempotent)
-            heldUntilRestart = true
+            held = true
             return true
         }
         return false

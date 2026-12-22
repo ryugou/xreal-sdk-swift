@@ -1,6 +1,6 @@
 import Foundation
 
-/// 待ち時間の決まりです。試験では短い値を使います。
+/// 待ち時間の決まりです。試験では別の値に替えます。
 struct EyeStreamTiming: Equatable, Sendable {
     /// 映像と制御の接続が整うまでの時間です。
     var connectTimeout: TimeInterval

@@ -9,6 +9,6 @@ let package = Package(
     ],
     targets: [
         .target(name: "XrealEye"),
-        .testTarget(name: "XrealEyeTests", dependencies: ["XrealEye"]),
+        .testTarget(name: "XrealEyeTests", dependencies: ["XrealEye"], resources: [.process("Fixtures")]),
     ]
 )

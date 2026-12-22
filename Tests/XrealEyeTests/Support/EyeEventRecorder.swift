@@ -45,43 +45,53 @@ final class EyeEventRecorder: @unchecked Sendable {
     }
 }
 
-/// 条件が満たされるまで待ちます。期限までに満たされなければ `false` を返します。
-func waitUntil(timeout: TimeInterval, _ condition: @Sendable () -> Bool) async -> Bool {
-    let deadline = Date().addingTimeInterval(timeout)
-    while Date() < deadline {
+/// 条件が満たされるまで待ち、満たされたらすぐに `true` を返します。
+/// 30秒たっても満たされなければ `false` を返します。負荷の高い環境の遅れを失敗と取り違えない長さにしています。
+func waitUntil(_ condition: @Sendable () -> Bool) async -> Bool {
+    let clock = ContinuousClock()
+    let deadline = clock.now + .seconds(30)
+    while clock.now < deadline {
         if condition() { return true }
         try? await Task.sleep(for: .milliseconds(20))
     }
     return condition()
 }
 
+/// 画素の色です。
+struct PixelColor: Equatable, Sendable {
+    let red: UInt8
+    let green: UInt8
+    let blue: UInt8
+
+    /// 試験用の映像の左半分と右半分の色です。
+    static let red = PixelColor(red: 220, green: 30, blue: 30)
+    static let blue = PixelColor(red: 30, green: 30, blue: 220)
+
+    func isClose(to other: PixelColor, tolerance: Int) -> Bool {
+        abs(Int(red) - Int(other.red)) <= tolerance && abs(Int(green) - Int(other.green)) <= tolerance
+            && abs(Int(blue) - Int(other.blue)) <= tolerance
+    }
+}
+
 /// 復号したコマの画素の色を読みます。
 enum PixelProbe {
-    static func color(in buffer: CVPixelBuffer, x: Int, y: Int) -> HEVCTestEncoder.Color? {
+    static func color(in buffer: CVPixelBuffer, x: Int, y: Int) -> PixelColor? {
         guard CVPixelBufferGetPixelFormatType(buffer) == kCVPixelFormatType_32BGRA,
               x >= 0, y >= 0, x < CVPixelBufferGetWidth(buffer), y < CVPixelBufferGetHeight(buffer) else { return nil }
         CVPixelBufferLockBaseAddress(buffer, .readOnly)
         defer { CVPixelBufferUnlockBaseAddress(buffer, .readOnly) }
         guard let base = CVPixelBufferGetBaseAddress(buffer) else { return nil }
         let pixel = base.advanced(by: y * CVPixelBufferGetBytesPerRow(buffer) + x * 4).assumingMemoryBound(to: UInt8.self)
-        return HEVCTestEncoder.Color(red: pixel[2], green: pixel[1], blue: pixel[0])
+        return PixelColor(red: pixel[2], green: pixel[1], blue: pixel[0])
     }
 
     /// 左半分と右半分の中央の色が、試験用の映像の色に近いかどうかです。圧縮と色の変換でずれるため幅を持たせます。
-    static func matches(_ buffer: CVPixelBuffer, left: HEVCTestEncoder.Color, right: HEVCTestEncoder.Color,
-                        tolerance: Int = 48) -> Bool {
+    static func matches(_ buffer: CVPixelBuffer, left: PixelColor, right: PixelColor, tolerance: Int = 48) -> Bool {
         let width = CVPixelBufferGetWidth(buffer)
         let height = CVPixelBufferGetHeight(buffer)
         guard let seenLeft = color(in: buffer, x: width / 4, y: height / 2),
               let seenRight = color(in: buffer, x: width * 3 / 4, y: height / 2) else { return false }
         return seenLeft.isClose(to: left, tolerance: tolerance) && seenRight.isClose(to: right, tolerance: tolerance)
-    }
-}
-
-extension HEVCTestEncoder.Color {
-    func isClose(to other: HEVCTestEncoder.Color, tolerance: Int) -> Bool {
-        abs(Int(red) - Int(other.red)) <= tolerance && abs(Int(green) - Int(other.green)) <= tolerance
-            && abs(Int(blue) - Int(other.blue)) <= tolerance
     }
 }
 

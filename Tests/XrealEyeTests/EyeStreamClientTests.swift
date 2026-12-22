@@ -14,20 +14,17 @@ struct EyeStreamClientTests {
 
     @Test func 開始を受け付けられただけでは受信中にせず復号できたコマが届いて初めて受信中にする() async throws {
         let harness = try await EyeHarness { $0.firstFrameDelay = 0.4 }
+        let startedAt = Date()
         harness.client.start()
-        #expect(await waitUntil(timeout: 3) { harness.recorder.phase == .awaitingVideo })
-        #expect(harness.recorder.frameCount == 0)
         #expect(await harness.waitForLive())
 
-        let entries = harness.recorder.entries
-        let liveIndex = try #require(entries.firstIndex(of: .phase(.live)))
-        #expect(entries[liveIndex + 1] == .frame)
-        #expect(!entries[..<liveIndex].contains(.frame))
-        #expect(entries.first == .phase(.connecting))
+        #expect(Array(harness.recorder.entries.prefix(4)) == [
+            .phase(.connecting), .phase(.awaitingVideo), .phase(.live), .frame,
+        ])
         let frame = try #require(harness.recorder.lastFrame)
         #expect(CVPixelBufferGetWidth(frame.pixelBuffer) == 640 && CVPixelBufferGetHeight(frame.pixelBuffer) == 360)
         #expect(frame.sequence >= 3)
-        #expect(abs(frame.receivedAt.timeIntervalSinceNow) < 1)
+        #expect(frame.receivedAt > startedAt && frame.receivedAt <= Date())
         #expect(PixelProbe.matches(frame.pixelBuffer, left: .red, right: .blue))
     }
 
@@ -65,18 +62,21 @@ struct EyeStreamClientTests {
             $0.firstFrameDelay = 0.3
         }
         harness.client.start()
-        #expect(await waitUntil(timeout: 3) { harness.recorder.phase == .awaitingVideo })
         #expect(await harness.waitForLive())
-        #expect(harness.recorder.interruptions.isEmpty)
+        // 応答を読めていなければ、受け付けの段階を経ずに受信中になるか、途切れます。
+        #expect(harness.recorder.phases == [.connecting, .awaitingVideo, .live])
         _ = await harness.client.stopAndConfirm()
     }
 
     @Test func 開始の応答が届かなくても復号できたコマが届けば受信中にする() async throws {
-        let harness = try await EyeHarness { $0.startReply = .silentButStream }
+        let timing = EyeHarness.timing { $0.replyTimeout = 3 }
+        let harness = try await EyeHarness(timing: timing) { $0.startReply = .silentButStream }
         harness.client.start()
-        // 応答を待つ期限（0.5秒）を十分に過ぎるまで受信を続けます。
-        #expect(await harness.waitForLive(frames: 30))
-        #expect(harness.recorder.interruptions.isEmpty)
+        #expect(await harness.waitForLive())
+        // 応答を待つ期限が過ぎても受信を続けます。
+        try await Task.sleep(for: .seconds(timing.replyTimeout + 0.5))
+        #expect(await harness.waitForLive())
+        #expect(harness.recorder.phases == [.connecting, .live])
         _ = await harness.client.stopAndConfirm()
     }
 
@@ -98,7 +98,7 @@ struct EyeStreamClientTests {
     }
 
     @Test func 開始の応答も映像も来なければ受信中にしない() async throws {
-        let harness = try await EyeHarness { $0.startReply = .silent }
+        let harness = try await EyeHarness(timing: EyeHarness.timing { $0.replyTimeout = 0.5 }) { $0.startReply = .silent }
         harness.client.start()
         #expect(await harness.waitForInterruption { $0 == .startReplyTimedOut })
         #expect(!harness.recorder.phases.contains(.live))
@@ -107,7 +107,7 @@ struct EyeStreamClientTests {
     }
 
     @Test func 接続を受け付けなければ理由を知らせ止めた後はつながるようになっても始めない() async throws {
-        let harness = try await EyeHarness()
+        let harness = try await EyeHarness(timing: EyeHarness.timing { $0.connectTimeout = 2 })
         harness.glasses.suspend()
         try await Task.sleep(for: .milliseconds(100))
         harness.client.start()
@@ -125,7 +125,11 @@ struct EyeStreamClientTests {
     // MARK: - 途切れと接続し直し
 
     @Test func 映像が止まったら途切れを知らせ止まったままなら接続し直して受信を戻す() async throws {
-        let harness = try await EyeHarness { $0.pause = .init(afterFrames: 10, duration: nil) }
+        let timing = EyeHarness.timing {
+            $0.stallTimeout = 0.6
+            $0.reconnectAfterStall = 0.9
+        }
+        let harness = try await EyeHarness(timing: timing) { $0.pauseAfterFrames = 10 }
         harness.client.start()
         #expect(await harness.waitForInterruption { $0 == .stalled(nil) })
         #expect(await harness.waitForInterruption { $0 == .stalledReconnecting(nil) })
@@ -135,11 +139,10 @@ struct EyeStreamClientTests {
     }
 
     @Test func 短い止まりは途切れとして知らせるが接続し直さずに受信へ戻る() async throws {
-        var timing = EyeHarness.timing
-        timing.reconnectAfterStall = 5
-        let harness = try await EyeHarness(timing: timing) { $0.pause = .init(afterFrames: 10, duration: 1.2) }
+        let harness = try await EyeHarness(timing: EyeHarness.timing { $0.stallTimeout = 0.6 }) { $0.pauseAfterFrames = 10 }
         harness.client.start()
         #expect(await harness.waitForInterruption { $0 == .stalled(nil) })
+        harness.glasses.resumeVideo()
         #expect(await harness.waitForLive())
         #expect(harness.glasses.videoConnectionCount == 1)
         _ = await harness.client.stopAndConfirm()
@@ -168,14 +171,14 @@ struct EyeStreamClientTests {
     }
 
     @Test func ケーブルが抜けたように切れても止めるまで接続し直しつながったら受信を戻す() async throws {
-        let harness = try await EyeHarness()
+        let harness = try await EyeHarness(timing: EyeHarness.timing { $0.connectTimeout = 2 })
         harness.client.start()
         #expect(await harness.waitForLive())
         harness.glasses.suspend()
         #expect(await harness.waitForNewInterruption())
         try await Task.sleep(for: .milliseconds(500))
         try await harness.glasses.start()
-        #expect(await harness.waitForLive(timeout: 8))
+        #expect(await harness.waitForLive())
         // 前の接続で撮影したままかもしれないため、開始の前に停止を送ります。
         #expect(Array(harness.glasses.commandKinds.suffix(2)) == [Self.stop, Self.start])
         #expect(await harness.client.stopAndConfirm() == .deviceStopConfirmed)
@@ -196,24 +199,32 @@ struct EyeStreamClientTests {
 
     // MARK: - 停止
 
+    /// 停止に応答しないことを確かめる試験の待ち時間です。
+    static let shortReply = EyeHarness.timing { $0.replyTimeout = 1 }
+
     struct StopCase: Sendable, CustomTestStringConvertible {
         let reply: MockGlasses.StopReply
+        var timing = EyeHarness.timing
         let expected: EyeStopResult
         let testDescription: String
     }
 
     static let stopCases = [
         StopCase(reply: .accept, expected: .deviceStopConfirmed, testDescription: "受け付けた"),
-        StopCase(reply: .silent, expected: .receiveStoppedOnly(.replyTimedOut), testDescription: "止めたが応答しない"),
+        StopCase(
+            reply: .silent, timing: shortReply, expected: .receiveStoppedOnly(.replyTimedOut),
+            testDescription: "止めたが応答しない"),
         StopCase(reply: .reject(status: 1), expected: .receiveStoppedOnly(.rejected(status: 1)), testDescription: "拒んだ"),
-        StopCase(reply: .ignore, expected: .receiveStoppedOnly(.replyTimedOut), testDescription: "止めず応答もしない"),
+        StopCase(
+            reply: .ignore, timing: shortReply, expected: .receiveStoppedOnly(.replyTimedOut),
+            testDescription: "止めず応答もしない"),
     ]
 
     @Test(arguments: stopCases)
     func メガネ側の停止は受け付けの応答を読めたときだけ確かめたとし止めた後はコマを知らせない(_ stopCase: StopCase) async throws {
-        let harness = try await EyeHarness { $0.stopReply = stopCase.reply }
+        let harness = try await EyeHarness(timing: stopCase.timing) { $0.stopReply = stopCase.reply }
         harness.client.start()
-        #expect(await harness.waitForLive(timeout: 6))
+        #expect(await harness.waitForLive())
         #expect(await harness.client.stopAndConfirm() == stopCase.expected)
         let frames = harness.recorder.frameCount
         let connections = harness.glasses.videoConnectionCount
@@ -224,7 +235,7 @@ struct EyeStreamClientTests {
     }
 
     @Test func 停止を確かめられなかった後にもう一度止めるとメガネに停止を求め直す() async throws {
-        let harness = try await EyeHarness { $0.stopReply = .ignore }
+        let harness = try await EyeHarness(timing: Self.shortReply) { $0.stopReply = .ignore }
         harness.client.start()
         #expect(await harness.waitForLive())
         #expect(await harness.client.stopAndConfirm() == .receiveStoppedOnly(.replyTimedOut))
@@ -240,13 +251,13 @@ struct EyeStreamClientTests {
             endpoint: try harness.glasses.endpoint(), timing: EyeHarness.timing) { _ in }
         let isReleased = { @Sendable [weak client] in client == nil }
         client?.start()
-        #expect(await waitUntil(timeout: 3) { harness.glasses.isStreaming })
+        #expect(await waitUntil { harness.glasses.isStreaming })
         let result = LockedBox<EyeStopResult?>(nil)
         client?.stop { stopped in result.mutate { $0 = stopped } }
         client = nil
-        #expect(await waitUntil(timeout: 3) { result.value == .deviceStopConfirmed })
+        #expect(await waitUntil { result.value == .deviceStopConfirmed })
         #expect(!harness.glasses.isStreaming)
-        #expect(await waitUntil(timeout: 3) { isReleased() })
+        #expect(await waitUntil { isReleased() })
     }
 
     @Test func 停止の結果は止めた状態を知らせた後に返す() async throws {
@@ -254,13 +265,17 @@ struct EyeStreamClientTests {
         let phase = LockedBox<EyeStreamPhase?>(nil)
         harness.client.start()
         harness.client.stop { [recorder = harness.recorder] _ in phase.mutate { $0 = recorder.phase } }
-        #expect(await waitUntil(timeout: 3) { phase.value == .stopped })
+        #expect(await waitUntil { phase.value == .stopped })
     }
 
     @Test func 開始の応答を待つ間に止めてもメガネに停止を求めコマを知らせない() async throws {
-        let harness = try await EyeHarness { $0.firstFrameDelay = 0.5 }
+        // 開始には応答せず、撮影だけを始めます。最初のコマを送る前に止めます。
+        let harness = try await EyeHarness {
+            $0.startReply = .silentButStream
+            $0.firstFrameDelay = 5
+        }
         harness.client.start()
-        #expect(await waitUntil(timeout: 3) { harness.glasses.commandKinds.contains(Self.start) })
+        #expect(await waitUntil { harness.glasses.isStreaming })
         #expect(await harness.client.stopAndConfirm() == .deviceStopConfirmed)
         try await Task.sleep(for: .milliseconds(800))
         #expect(harness.recorder.frameCount == 0)
@@ -274,7 +289,7 @@ struct EyeStreamClientTests {
         #expect(await harness.waitForLive())
         harness.client.stop()
         harness.client.start()
-        #expect(await waitUntil(timeout: 5) { harness.glasses.commandKinds.count == 4 })
+        #expect(await waitUntil { harness.glasses.commandKinds.count == 4 })
         #expect(await harness.waitForLive())
         #expect(harness.glasses.commandKinds == [Self.stop, Self.start, Self.stop, Self.start])
         #expect(await harness.client.stopAndConfirm() == .deviceStopConfirmed)
@@ -288,7 +303,7 @@ struct EyeStreamClientTests {
             harness.client.stop()
         }
         harness.client.start()
-        #expect(await harness.waitForLive(timeout: 8))
+        #expect(await harness.waitForLive())
         #expect(await harness.client.stopAndConfirm() == .deviceStopConfirmed)
         let frames = harness.recorder.frameCount
         let commands = harness.glasses.commandKinds
@@ -311,8 +326,8 @@ struct EyeStreamClientTests {
     }
 
     @Test func 古い世代として渡したコマは知らせず新しい世代は通し番号を一から数える() async throws {
-        let clip = try HEVCTestEncoder.make(frameCount: 4)
-        let units = clip.frames.map { HEVCAccessUnit(nalUnits: HEVCNAL.split(annexB: $0)) }
+        let clip = try HEVCTestClip.load()
+        let units = clip.frames.prefix(4).map { HEVCAccessUnit(nalUnits: HEVCNAL.split(annexB: $0)) }
         let loop = EyeDecodeLoop()
         let seen = LockedBox<[Seen]>([])
         loop.setOutput { event in
@@ -323,12 +338,12 @@ struct EyeStreamClientTests {
         let current = loop.reset()
         for unit in units { loop.submit(unit, parameterSets: clip.parameterSets, generation: stale, receivedAt: Date()) }
         for unit in units { loop.submit(unit, parameterSets: clip.parameterSets, generation: current, receivedAt: Date()) }
-        #expect(await waitUntil(timeout: 3) { seen.value.count == 4 })
+        #expect(await waitUntil { seen.value.count == 4 })
         #expect(seen.value == (1...4).map { Seen(generation: current, sequence: UInt64($0)) })
 
         let next = loop.reset()
         for unit in units { loop.submit(unit, parameterSets: clip.parameterSets, generation: next, receivedAt: Date()) }
-        #expect(await waitUntil(timeout: 3) { seen.value.count == 8 })
+        #expect(await waitUntil { seen.value.count == 8 })
         #expect(Array(seen.value.suffix(4)) == (1...4).map { Seen(generation: next, sequence: UInt64($0)) })
     }
 

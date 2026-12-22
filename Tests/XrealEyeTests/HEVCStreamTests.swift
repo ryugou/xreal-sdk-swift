@@ -144,9 +144,9 @@ struct HEVCStreamTests {
     }
 
     @Test func 試験用のHEVCを復号すると左右の色と大きさが戻る() throws {
-        let clip = try HEVCTestEncoder.make(frameCount: 20, keyFrameInterval: 15)
+        let clip = try HEVCTestClip.load()
         let results = try Self.decodeMessages([clip.headerMessage] + clip.frameMessages, with: HEVCDecoder())
-        #expect(results.count == 20)
+        #expect(results.count == 30)
         for result in results {
             guard case .image(let buffer) = result else {
                 Issue.record("復号できなかったコマがあります")
@@ -159,20 +159,19 @@ struct HEVCStreamTests {
     }
 
     @Test func 途中のコマから受け取ったら次のIRAPまで飛ばし参照の欠けた画像を出さない() throws {
-        let clip = try HEVCTestEncoder.make(frameCount: 20, keyFrameInterval: 15)
-        #expect(clip.keyFrameIndices == [0, 15])
+        let clip = try HEVCTestClip.load()
         let decoder = HEVCDecoder()
-        // パラメータの組は届いていますが、最初のキーフレームを取り逃しています。
+        // パラメータの組は届いていますが、最初のキーフレームを取り逃しています。次のキーフレームは16枚目です。
         let messages = [clip.headerMessage] + clip.frameMessages.dropFirst(3)
         let results = try Self.decodeMessages(messages, with: decoder)
         let skipped = results.prefix { if case .skipped = $0 { true } else { false } }
         #expect(skipped.count == 12)
-        #expect(results.count == 17)
+        #expect(results.count == 27)
         #expect(!decoder.needsRandomAccess)
     }
 
     @Test func 作り直した復号器はIRAPまで待つ() throws {
-        let clip = try HEVCTestEncoder.make(frameCount: 3)
+        let clip = try HEVCTestClip.load()
         let decoder = HEVCDecoder()
         _ = try Self.decodeMessages([clip.headerMessage] + clip.frameMessages, with: decoder)
         decoder.invalidate()
