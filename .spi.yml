@@ -1,0 +1,4 @@
+# Swift Package Indexの設定です。文書は、GitHub Pagesで公開しているものを案内します。
+version: 1
+external_links:
+  documentation: https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/

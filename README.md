@@ -23,11 +23,11 @@ XREAL社が提供または承認したものではない、非公式のライブ
 
 - iOS 17以降で、USB-C端子のあるiPhone
 - XREAL 1Sと、1Sに取り付けたXREAL Eye
-- Swift 6に対応するXcode（16以降）
+- Xcode 16.4以降
 
 自動試験では、公開資料に合わせて作った模擬メガネを使います。このパッケージとしての実機での確認は済んでいません。詳しい状況は[状態・停止と制約](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/statesandlimits/)に記載します。
 
-1.0.0より前は、公開APIが変わることがあります。
+1.0.0より前は、公開APIが変わることがあります。版ごとの変更は[Releases](https://github.com/ryugou/xreal-sdk-swift/releases)に記載します。
 
 ## 文書
 

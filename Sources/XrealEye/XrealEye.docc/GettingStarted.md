@@ -16,13 +16,13 @@
 - XREAL 1Sと、1Sに取り付けたXREAL Eye
 - USB-C端子があり、iOS 17以降で動くiPhone
 - iPhoneと1SをつなぐUSB-Cケーブル
-- Swift 6に対応するXcode（16以降）
+- Xcode 16.4以降
 
 動作を確かめた組み合わせは <doc:StatesAndLimits> に記載します。
 
 ## パッケージを追加する
 
-Xcodeでは「File」メニューの「Add Package Dependencies…」を選び、次のURLを指定します。版はまだ公開していないため、依存の条件にはブランチ `main` を選びます。
+Xcodeでは「File」メニューの「Add Package Dependencies…」を選び、次のURLを指定します。依存の条件には「Up to Next Minor Version」を選び、`0.1.0` を指定します。
 
 ```
 https://github.com/ryugou/xreal-sdk-swift.git
@@ -32,7 +32,7 @@ https://github.com/ryugou/xreal-sdk-swift.git
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ryugou/xreal-sdk-swift.git", branch: "main"),
+    .package(url: "https://github.com/ryugou/xreal-sdk-swift.git", .upToNextMinor(from: "0.1.0")),
 ],
 targets: [
     .target(
@@ -42,7 +42,7 @@ targets: [
 ]
 ```
 
-1.0.0より前は、公開APIが変わることがあります。同じ内容を使い続けるときは、`branch:` の代わりに `revision:` でコミットを固定します。
+1.0.0より前は、公開APIが変わることがあります。変えるときは2つ目の数字を上げるため、この条件なら公開APIの変わらない範囲で新しい版を受け取れます。版ごとの変更は[Releases](https://github.com/ryugou/xreal-sdk-swift/releases)に記載します。
 
 ## 権限を設定する
 
