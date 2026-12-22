@@ -2,8 +2,8 @@
 
 | 項目 | 内容 |
 | --- | --- |
-| 目的 | 変更、確認、文書の公開の手順と、守る決まりを示します。 |
-| 読む人 | コードや文書を変更する人です。 |
+| 目的 | 変更、確認、公開の手順と、守る決まりを示します。 |
+| 読む人 | コードや文書を変更する人と、版を公開する管理者です。 |
 | 範囲 | 開発の手順です。使い方と通信の内容は[文書のサイト](https://ryugou.github.io/xreal-sdk-swift/)に記載します。 |
 | 関連文書 | [README.md](README.md)、[Eyeとの通信](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/protocol/) |
 
@@ -13,13 +13,16 @@
 
 ## 確認する
 
-Xcode 16以降を使います。`xcode-select -p` がXcodeを指していないときは、`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make test` のように場所を指定します。
+Xcode 16.4以降を使います。`xcode-select -p` がXcodeを指していないときは、`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make test` のように場所を指定します。
 
 | コマンド | 内容 |
 | --- | --- |
 | `make test` | 模擬メガネを使う試験を、macOSで実行します。 |
+| `make sim-test` | 同じ試験を、iOSシミュレータで実行します。端末は `make sim-test SIMULATOR='iPhone 17 Pro'` のように選べます。 |
 | `make check` | iOS向けにビルドできることを、署名なしで確かめます。 |
 | `make docs` | 公開する文書のサイトを作ります。文書に警告があると失敗します。 |
+
+Pull Requestを送ると、GitHub Actionsの「CI」が同じコマンドを実行します。
 
 模擬メガネは、公開資料に記録された動きだけをまねます。受信や停止の動きを変えたときは、[はじめる](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/gettingstarted/)の「動作を確かめる」に沿って、実機でも確かめます。確かめた機種とOSの版、結果をPull Requestに書き、[状態・停止と制約](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/statesandlimits/)の「確認の状況」を更新します。実機で確かめられないときは、その旨を書きます。
 
@@ -35,25 +38,13 @@ Xcode 16以降を使います。`xcode-select -p` がXcodeを指していない�
 
 文書の文章は `Sources/XrealEye/XrealEye.docc` にあります。公開APIの説明は、ソースコードのドキュメントコメントから作ります。
 
-## 文書を公開する
+## 版と文書を公開する
 
-文書のサイトは、GitHub Pagesで `gh-pages` ブランチのルートから公開しています。更新は、リポジトリの管理者が最新の `main` で行います。
+番号は[セマンティック バージョニング](https://semver.org/lang/ja/)に従います。1.0.0より前は、機能を加えるときと公開APIを変えるときに2つ目の数字を上げ、それ以外のときに3つ目の数字を上げます。2つ目の数字を上げる変更には、「はじめる」に書いた番号の更新も含めます。
 
-1. サイトを作り、`gh-pages` ブランチの内容と置き換えてコミットします。
+公開は、リポジトリの管理者が `main` で行います。文書だけを直したときは、4だけを行います。
 
-   ```sh
-   make docs
-   git worktree add ../xreal-sdk-swift-pages gh-pages
-   rsync -a --delete --exclude=.git .build/xcode/Build/Products/Debug-iphoneos/XrealEye.doccarchive/ ../xreal-sdk-swift-pages/
-   git -C ../xreal-sdk-swift-pages add -A
-   git -C ../xreal-sdk-swift-pages commit -m "文書を更新する"
-   ```
-
-2. 差分を確かめてから公開し、作業用のフォルダーを片付けます。
-
-   ```sh
-   git push origin gh-pages
-   git worktree remove ../xreal-sdk-swift-pages
-   ```
-
-3. <https://ryugou.github.io/xreal-sdk-swift/> を開き、変更が反映されたことを確かめます。反映には数分かかることがあります。
+1. GitHub Actionsの「CI」を `main` で実行し、すべて合格したことを確かめます。
+2. 確かめたコミットに `0.1.0` のような番号のタグを付け、[Releases](https://github.com/ryugou/xreal-sdk-swift/releases)で公開します。変更点と、利用側で必要な対応を書きます。
+3. 別のパッケージから公開した番号を指定し、取得とビルドができることを確かめます。
+4. GitHub Actionsの「文書の公開」を `main` で実行し、<https://ryugou.github.io/xreal-sdk-swift/> に反映されたことを確かめます。
