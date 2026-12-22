@@ -1,0 +1,86 @@
+# Unity版SDKとの機能差
+
+公式のXREAL SDK for Unityにある機能のうち、このパッケージで使えるものと使えないものを示します。
+
+## 概要
+
+| 項目 | 内容 |
+| --- | --- |
+| 目的 | Unity版の機能が必要かどうかを、導入前に判断できるようにします。 |
+| 読む人 | Unity版とこのパッケージのどちらを使うか検討する開発者です。 |
+| 範囲 | 公式の文書に記載された機能との比較です。Unity版の使い方は扱いません。 |
+| 関連文書 | <doc:StatesAndLimits>、[XREAL SDKの公式文書](https://docs.xreal.com/) |
+
+比較には、2026年12月22日に確認した公式の文書（版3.1.0）を使いました。Unity版は、AndroidのスマートフォンとBeam Proを主な対象とします。機能が使えるかどうかは、メガネの機種によって異なります。機種ごとの対応は、公式の[互換性の一覧](https://docs.xreal.com/XREALDevices/Compatibility)で確かめてください。
+
+## 使える機能
+
+| 機能 | Unity版 | このパッケージ |
+| --- | --- | --- |
+| [RGBカメラの画像の取得](https://docs.xreal.com/Camera/Access%20RGB%20Camera) | YUV_420_888の画像を、Y・U・Vのテクスチャとして取得します。 | BGRAの `CVPixelBuffer` を受け取ります。 |
+
+Unity版もこのパッケージも、対象はOneシリーズに取り付けるEyeです。このパッケージは、そのうち1Sだけを対象とします。
+
+## 使えない機能
+
+次の機能は、このパッケージにはありません。
+
+### カメラ
+
+| 機能 | 内容 |
+| --- | --- |
+| [録画](https://docs.xreal.com/Camera/Access%20RGB%20Camera) | カメラの映像、仮想の映像、または両方の合成を、3段階の解像度で録画します。アプリの音声とマイクの音声、片側または両側の撮影、緑の背景も選べます。 |
+| [写真の撮影](https://docs.xreal.com/Sample%20Code) | カメラの映像を写真として保存します。 |
+| [プレビュー](https://docs.xreal.com/Camera/Access%20RGB%20Camera) | 録画する映像を、その場で確認します。開発中の確認に使います。 |
+| [カメラに合わせた位置合わせ](https://docs.xreal.com/Camera/Recorder) | カメラの内部・外部パラメーターを使い、仮想の物体を現実の映像に重ねます。 |
+| [一人称映像の録画と配信](https://docs.xreal.com/Tools/First%20Person%20View) | 装着者から見た映像を録画し、同じネットワークのPCへ配信します。 |
+
+### 空間の認識
+
+| 機能 | 内容 |
+| --- | --- |
+| [頭の動きの追跡](https://docs.xreal.com/Getting%20Started%20with%20XREAL%20SDK) | 6DoF、3DoF、0DoF、揺れを抑えた0DoFを切り替えます。Oneシリーズの6DoFには、[Eyeが必要](https://docs.xreal.com/Release%20Note/XREAL%20SDK%203.1.0)です。 |
+| [原点の合わせ直し](https://docs.xreal.com/Camera/Camera) | いまの頭の位置と向きを、仮想空間の原点にします。 |
+| [平面の検出](https://docs.xreal.com/Plane%20Detection) | 床や机、壁などの水平・垂直の面を見つけて追跡します。 |
+| [画像の追跡](https://docs.xreal.com/Image%20Tracking/intro) | 登録した画像を見つけて追跡します。専用カードの[XREAL Markers](https://docs.xreal.com/Image%20Tracking/Marker)にも対応します。 |
+| [深度メッシュ](https://docs.xreal.com/Depth%20Mesh/NormalMesh) | 周囲の形を3Dメッシュにし、遮蔽や衝突の判定に使います。 |
+| [メッシュの分類](https://docs.xreal.com/Depth%20Mesh/MeshClassification) | メッシュを、壁、床、天井、机などの10種類に分けます。 |
+| [空間アンカー](https://docs.xreal.com/Spatial%20Anchor/Anchors) | 現実の位置に仮想の物体を固定し、保存と読み込みをします。周囲の読み取りの品質も示します。 |
+
+### 入力と通知
+
+| 機能 | 内容 |
+| --- | --- |
+| [ハンドトラッキング](https://docs.xreal.com/Input%20and%20Interactions/Hand%20Tracking) | 両手の[26か所の関節](https://docs.xreal.com/Release%20Note/XREAL%20SDK%203.0.0)を追跡し、手で操作します。 |
+| [スマートフォンのコントローラー](https://docs.xreal.com/Input%20and%20Interactions/Controller) | スマートフォンを3DoFのコントローラーとして使い、画面の操作部品も変更します。 |
+| [視線の入力](https://docs.xreal.com/Input%20and%20Interactions/Gaze) | 視線の先にある画面の部品や物体を選びます。 |
+| [状態の通知](https://docs.xreal.com/Input%20and%20Interactions/Notification%20popup) | 電池の残量、温度、追跡の状態、システムのエラーを表示します。 |
+| [MRTK3との連携](https://docs.xreal.com/MRTK3_Integration) | Mixed Reality Toolkit 3の操作部品を使います。 |
+
+### 表示
+
+| 機能 | 内容 |
+| --- | --- |
+| [立体表示](https://docs.xreal.com/Rendering/Single%20Pass%20Stereo%20Rendering) | 左右の目の映像を描き、メガネに表示します。 |
+| [表示の安定化](https://docs.xreal.com/Rendering/Warping) | 頭の動きに合わせて、表示の直前に映像を補正します。 |
+| [合成レイヤー](https://docs.xreal.com/Overlay/Overlay) | 動画やWebページなどを、通常の3D描画とは別に合成します。 |
+| [描画の計測](https://docs.xreal.com/Rendering/Render%20Metrics) | フレームレート、表示までの遅れ、間に合わなかったコマの数を記録します。 |
+| [2画面の表示](https://docs.xreal.com/Tools/Dual%20Screen%20Display) | メガネとスマートフォンに別々のアプリを表示します。 |
+
+### メガネの操作と開発の支援
+
+| 機能 | 内容 |
+| --- | --- |
+| [メガネの情報と設定](https://docs.xreal.com/MigratingFromNRSDKToXREALSDK/intro) | 機種、装着の検知、ボタンの操作、調光の段階、2Dか3Dかの状態を取得し、目標のフレームレートを設定します。 |
+| [ライセンスによる機能の追加](https://docs.xreal.com/Getting%20Started%20with%20XREAL%20SDK) | ライセンスを設定し、追加の機能を使えるようにします。 |
+| [ControlGlasses](https://docs.xreal.com/Tools/ControlGlasses) | メガネを3D表示に切り替えるAndroidアプリです。状態とファームウェアの版の確認、リフレッシュレートの変更、アプリの自動起動もできます。 |
+| [ログの自動保存](https://docs.xreal.com/Getting%20Started%20with%20XREAL%20SDK) | アプリを起動するたびに、Androidのログを保存します。 |
+| [シミュレーター](https://docs.xreal.com/Tools/Emulator) | メガネを使わず、Unityの編集画面で操作を試します。 |
+| [メッシュの保存と再利用](https://docs.xreal.com/Depth%20Mesh/Use%20Meshes%20in%20the%20Editor) | 実機で得たメッシュを保存し、Unityの編集画面で使います。 |
+| [CloudXR](https://docs.xreal.com/Tools/XR%20Streaming) | PCのSteamVRの映像を、Wi-Fiでメガネに配信します。 |
+
+## Android以外の公式SDK
+
+XREAL社は、iPhone向けの[iOS SDK（Beta）](https://docs.xreal.com/ios-sdk-beta)も公開しています。Unityで作ったプロジェクトをXcodeに書き出して使うもので、GlassesControl APIのライセンスが必要です。この文書には、カメラの映像の取得についての記載はありません。WindowsとmacOS向けには、同じくUnityを使う[PC SDK（Beta）](https://docs.xreal.com/pc-sdk-beta)があります。
+
+Unityで作るアプリや、頭の動きの追跡や立体表示が必要なアプリには、公式のSDKが向いています。このパッケージは、Unityを使わないアプリでEyeのカラー映像だけを使うためのものです。

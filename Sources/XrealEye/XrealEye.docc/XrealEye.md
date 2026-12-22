@@ -1,0 +1,56 @@
+# ``XrealEye``
+
+XREAL 1Sに取り付けたXREAL Eyeのカラー映像を、iOSアプリで受け取ります。
+
+## 概要
+
+| 項目 | 内容 |
+| --- | --- |
+| 目的 | できることと、各ページへの入口を示します。 |
+| 読む人 | iOSアプリでEyeの映像を使いたい開発者です。 |
+| 範囲 | 特徴と案内です。手順と制約は各ページに記載します。 |
+| 関連文書 | <doc:GettingStarted>、<doc:StatesAndLimits>、[ソースコード](https://github.com/ryugou/xreal-sdk-swift) |
+
+`XrealEye` は、USB-Cケーブルでつないだ1Sから、Eyeのカラー映像を受け取るSwiftのライブラリです。Unityは使いません。
+
+- 映像の開始と停止を求め、メガネが停止を受け付けたかどうかまで知らせます。
+- 映像が途切れると、理由を知らせて自動で接続し直します。
+- HEVCの映像を復号し、コマを `CVPixelBuffer` で渡します。
+- 外部のパッケージに依存しません。
+
+画面への表示、録画、アプリの状態に合わせた開始と停止は、利用側で行います。
+
+> Important: XREAL社が提供または承認したものではない、非公式のライブラリです。公開されていない通信の仕組みを使うため、メガネのソフトウェアの更新で動かなくなることがあります。
+
+## Topics
+
+### 使い始める
+
+- <doc:GettingStarted>
+- <doc:StatesAndLimits>
+
+### 受信
+
+- ``EyeStreamClient``
+- ``EyeStreamEvent``
+- ``EyeStreamPhase``
+- ``EyeFrame``
+
+### 途切れた理由
+
+- ``EyeInterruption``
+- ``EyeChannel``
+- ``EyeLink``
+- ``EyeConnectionFailure``
+- ``EyeVideoIssue``
+
+### 停止の結果
+
+- ``EyeStopResult``
+- ``EyeStopFailure``
+
+### 背景
+
+- <doc:UnitySDKComparison>
+- <doc:Protocol>
+- <doc:LicenseAndSources>
