@@ -63,7 +63,6 @@ public final class EyeStreamClient: @unchecked Sendable {
         timer?.cancel()
         video?.cancel()
         control?.cancel()
-        pendingStop?.connection.cancel()
     }
 
     /// 受信を始めます。止めるまでは、途切れても自動で接続し直します。すでに始めているときは何もしません。
@@ -81,14 +80,16 @@ public final class EyeStreamClient: @unchecked Sendable {
 
     /// 受信を止めます。メガネに映像の開始を求めていれば、停止も求めます。
     ///
+    /// 結果が決まるまでは解放されません。呼んだ直後に参照を手放してもかまいません。
+    ///
     /// - Parameter completion: 停止の結果を一度だけ受け取ります。内部の直列キューから呼び、その後は次に始めるまでコマを知らせません。
     public func stop(completion: (@Sendable (EyeStopResult) -> Void)? = nil) {
         queue.async { [self] in
             wanted = false
             retryWork?.cancel()
             retryWork = nil
-            endSession(connectForStop: true, completion: completion)
             setPhase(.stopped)
+            endSession(connectForStop: true, completion: completion)
             updateTimer()
         }
     }
@@ -439,14 +440,14 @@ public final class EyeStreamClient: @unchecked Sendable {
         } else if let readyControl {
             let request = EyeControlRequest(command: .stopStream, transaction: transactions.next())
             pendingStop = EyeStopRequest(
-                connection: readyControl, request: request, deadline: deadline(timing.replyTimeout),
+                client: self, connection: readyControl, request: request, deadline: deadline(timing.replyTimeout),
                 framer: controlFramer, completions: completions)
             send(request, on: readyControl)
         } else if connectForStop, let route {
             let connection = route.connection(port: endpoint.controlPort)
             pendingStop = EyeStopRequest(
-                connection: connection, request: nil, deadline: deadline(timing.connectTimeout), framer: .control(),
-                completions: completions)
+                client: self, connection: connection, request: nil, deadline: deadline(timing.connectTimeout),
+                framer: .control(), completions: completions)
             startControl(connection)
         } else {
             completions.forEach { $0(.receiveStoppedOnly(.glassesNotFound)) }

@@ -4,14 +4,17 @@ import Network
 /// 送った停止の要求の行方です。`EyeStreamClient` の直列キューの中だけで使います。
 /// 制御の接続がないときは停止を送るためだけに接続し、要求（request）が決まるまでは接続中として扱います。
 final class EyeStopRequest {
+    /// 結果が決まるまで解放させません。利用側が止めた直後に参照を手放しても、停止を求め、結果を返します。
+    private let client: EyeStreamClient
     let connection: NWConnection
     private(set) var request: EyeControlRequest?
     private(set) var deadline: ContinuousClock.Instant
     private var framer: EyeMessageFramer
     private var completions: [EyeStreamClient.StopCompletion]
 
-    init(connection: NWConnection, request: EyeControlRequest?, deadline: ContinuousClock.Instant,
+    init(client: EyeStreamClient, connection: NWConnection, request: EyeControlRequest?, deadline: ContinuousClock.Instant,
          framer: EyeMessageFramer, completions: [EyeStreamClient.StopCompletion]) {
+        self.client = client
         self.connection = connection
         self.request = request
         self.deadline = deadline

@@ -234,6 +234,29 @@ struct EyeStreamClientTests {
         #expect(!harness.glasses.isStreaming)
     }
 
+    @Test func 止めた直後に参照を手放しても停止の結果を返してから解放される() async throws {
+        let harness = try await EyeHarness()
+        var client: EyeStreamClient? = EyeStreamClient(
+            endpoint: try harness.glasses.endpoint(), timing: EyeHarness.timing) { _ in }
+        let isReleased = { @Sendable [weak client] in client == nil }
+        client?.start()
+        #expect(await waitUntil(timeout: 3) { harness.glasses.isStreaming })
+        let result = LockedBox<EyeStopResult?>(nil)
+        client?.stop { stopped in result.mutate { $0 = stopped } }
+        client = nil
+        #expect(await waitUntil(timeout: 3) { result.value == .deviceStopConfirmed })
+        #expect(!harness.glasses.isStreaming)
+        #expect(await waitUntil(timeout: 3) { isReleased() })
+    }
+
+    @Test func 停止の結果は止めた状態を知らせた後に返す() async throws {
+        let harness = try await EyeHarness()
+        let phase = LockedBox<EyeStreamPhase?>(nil)
+        harness.client.start()
+        harness.client.stop { [recorder = harness.recorder] _ in phase.mutate { $0 = recorder.phase } }
+        #expect(await waitUntil(timeout: 3) { phase.value == .stopped })
+    }
+
     @Test func 開始の応答を待つ間に止めてもメガネに停止を求めコマを知らせない() async throws {
         let harness = try await EyeHarness { $0.firstFrameDelay = 0.5 }
         harness.client.start()
