@@ -44,6 +44,9 @@ public final class EyeStreamClient: @unchecked Sendable {
     private var lastFrameAt: ContinuousClock.Instant?
     private var lastIssue: EyeVideoIssue?
 
+    /// 受信中の最新のコマです。受信中でなければ `nil` です。どのスレッドからでも読めます。
+    public var latestFrame: EyeFrame? { preview.latestFrame }
+
     /// 受信を準備します。``start()`` を呼ぶまで通信しません。
     ///
     /// - Parameter onEvent: 状態の変化と復号したコマを受け取ります。内部の直列キューから順に呼ぶため、時間のかかる処理は別のキューへ移してください。

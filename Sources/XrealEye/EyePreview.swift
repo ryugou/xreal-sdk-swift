@@ -90,13 +90,16 @@ final class EyePreviewFeed: @unchecked Sendable {
     private let lock = NSLock()
     // 以下は `lock` で守ります。
     private let layers = NSHashTable<EyePreviewLayer>.weakObjects()
-    private var latest: CVPixelBuffer?
+    private var latest: EyeFrame?
     private var deliveryScheduled = false
+
+    /// 受信中の最新のコマです。受信中でなければ `nil` です。
+    var latestFrame: EyeFrame? { lock.withLock { latest } }
 
     /// 受信の知らせを反映します。受信中でなくなったら、表示しているコマを消します。
     func receive(_ event: EyeStreamEvent) {
         switch event {
-        case .frame(let frame): update(frame.pixelBuffer)
+        case .frame(let frame): update(frame)
         case .phase(.live): break
         case .phase: update(nil)
         }
@@ -105,7 +108,7 @@ final class EyePreviewFeed: @unchecked Sendable {
     @MainActor func add(_ layer: EyePreviewLayer) {
         let picture = lock.withLock {
             layers.add(layer)
-            return latest
+            return latest?.pixelBuffer
         }
         layer.show(picture)
     }
@@ -114,9 +117,9 @@ final class EyePreviewFeed: @unchecked Sendable {
         lock.withLock { layers.remove(layer) }
     }
 
-    private func update(_ picture: CVPixelBuffer?) {
+    private func update(_ frame: EyeFrame?) {
         let schedules = lock.withLock {
-            latest = picture
+            latest = frame
             guard !deliveryScheduled, layers.anyObject != nil else { return false }
             deliveryScheduled = true
             return true
@@ -127,7 +130,7 @@ final class EyePreviewFeed: @unchecked Sendable {
     @MainActor private func deliver() {
         let (picture, targets) = lock.withLock {
             deliveryScheduled = false
-            return (latest, layers.allObjects)
+            return (latest?.pixelBuffer, layers.allObjects)
         }
         for layer in targets { layer.show(picture) }
     }

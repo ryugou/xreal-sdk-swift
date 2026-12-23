@@ -58,11 +58,18 @@ struct EyePreviewTests {
         let feed = EyePreviewFeed()
         let layer = EyePreviewLayer()
         layer.connect(to: feed, contentMode: .fit)
-        let pictures = try (0..<2).map { _ in try TestPicture.split() }
-        let events = pictures.map(Self.frame)
-        await repeatConcurrently(20_000) { index in feed.receive(events[index % 2]) }
-        feed.receive(events[0])
-        #expect(await waitUntil { layer.picture === pictures[0] })
+        let frames = try (0..<2).map { sequence in
+            EyeFrame(pixelBuffer: try TestPicture.split(), receivedAt: Date(), sequence: UInt64(sequence))
+        }
+        let mixed = LockedBox(0)
+        await repeatConcurrently(20_000) { index in
+            feed.receive(.frame(frames[index % 2]))
+            guard let latest = feed.latestFrame, latest.pixelBuffer !== frames[Int(latest.sequence)].pixelBuffer else { return }
+            mixed.mutate { $0 += 1 }
+        }
+        #expect(mixed.value == 0)
+        feed.receive(.frame(frames[0]))
+        #expect(await waitUntil { layer.picture === frames[0].pixelBuffer })
     }
 
     @Test func 別の受信に替えると前の受信のコマを表示しない() async throws {
