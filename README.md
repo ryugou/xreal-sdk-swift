@@ -17,6 +17,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 - 映像が途切れると、理由を知らせて自動で接続し直します。
 - HEVCの映像を復号し、コマを `CVPixelBuffer` で渡します。
 - 受信中の映像を表示する、SwiftUIの部品があります。
+- iPhoneの画面とは別の表示を、メガネの画面に出せます。
 - 受信中のコマを、撮影の日時の入った写真にします。
 - 受信中の映像を、音声や重ねた画像と一緒に動画へ録画できます。
 - 頭の向きを追い、いつでも正面を合わせ直せます。
@@ -42,6 +43,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 | ページ | 内容 |
 | --- | --- |
 | [はじめる](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/gettingstarted/) | パッケージの追加、必要な権限、利用例、動作の確かめ方 |
+| [メガネの画面に表示する](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/showingonglasses/) | 別の表示を出す方法、表示が閉じる条件、シミュレータでの試し方 |
 | [写真を撮る](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/takingphotos/) | 受信中の1コマを写真にする手順と、写真アプリへの保存 |
 | [録画する](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/recordingvideo/) | 録画の始め方と終え方、音声の加え方、画像の重ね方 |
 | [頭の向きを追う](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/trackinghead/) | 描画での使い方、正面の合わせ直し、追い方の切り替え |

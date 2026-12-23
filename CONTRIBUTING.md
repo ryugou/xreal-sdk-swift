@@ -26,6 +26,8 @@ Swift 6に対応するXcode（16以降）を使います。`xcode-select -p` が
 
 模擬メガネは、公開資料に記録された動きだけをまねます。受信や停止の動きを変えたときは、[はじめる](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/gettingstarted/)の「動作を確かめる」に沿って、実機でも確かめます。確かめた機種とOSの版、結果をPull Requestに書き、[状態・停止と制約](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/statesandlimits/)の「確認の状況」を更新します。実機で確かめられないときは、その旨を書きます。
 
+自動試験では、外部の画面をつなげません。メガネの画面への表示を変えたときは、[メガネの画面に表示する](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/showingonglasses/)の「シミュレータで試す」に沿って、抜き差しと背面への移動も確かめます。
+
 ## 守ること
 
 - 第三者のコード、文章、画像、バイナリを取り込みません。XREAL SDK for Unityの内容も含みます。
