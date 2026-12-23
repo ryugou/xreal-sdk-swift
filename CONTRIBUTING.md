@@ -13,16 +13,16 @@
 
 ## 確認する
 
-Xcode 16.4以降を使います。`xcode-select -p` がXcodeを指していないときは、`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make test` のように場所を指定します。
+Pull Requestを送る前に、次の4つを手元で実行し、使ったXcodeの版と結果をPull Requestに書きます。ビルドと試験は手元だけで行い、GitHub Actionsでは実行しません。
 
 | コマンド | 内容 |
 | --- | --- |
 | `make test` | 模擬メガネを使う試験を、macOSで実行します。 |
 | `make sim-test` | 同じ試験を、iOSシミュレータで実行します。端末は `make sim-test SIMULATOR='iPhone 17 Pro'` のように選べます。 |
 | `make check` | iOS向けにビルドできることを、署名なしで確かめます。 |
-| `make docs` | 公開する文書のサイトを作ります。文書に警告があると失敗します。 |
+| `make docs` | 公開する文書のサイトを作り、`.build/XrealEye-docs.tar.gz` にまとめます。文書に警告があると失敗します。 |
 
-Pull Requestを送ると、GitHub Actionsの「CI」が同じコマンドを実行します。
+Swift 6に対応するXcode（16以降）を使います。`xcode-select -p` がXcodeを指していないときは、`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make test` のように場所を指定します。
 
 模擬メガネは、公開資料に記録された動きだけをまねます。受信や停止の動きを変えたときは、[はじめる](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/gettingstarted/)の「動作を確かめる」に沿って、実機でも確かめます。確かめた機種とOSの版、結果をPull Requestに書き、[状態・停止と制約](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/statesandlimits/)の「確認の状況」を更新します。実機で確かめられないときは、その旨を書きます。
 
@@ -42,9 +42,9 @@ Pull Requestを送ると、GitHub Actionsの「CI」が同じコマンドを実�
 
 番号は[セマンティック バージョニング](https://semver.org/lang/ja/)に従います。1.0.0より前は、機能を加えるときと公開APIを変えるときに2つ目の数字を上げ、それ以外のときに3つ目の数字を上げます。2つ目の数字を上げる変更には、「はじめる」に書いた番号の更新も含めます。
 
-公開は、リポジトリの管理者が `main` で行います。文書だけを直したときは、4だけを行います。
+公開は、リポジトリの管理者が `main` で行います。文書だけを直したときも、番号を上げて同じ手順で公開します。
 
-1. GitHub Actionsの「CI」を `main` で実行し、すべて合格したことを確かめます。
-2. 確かめたコミットに `0.1.0` のような番号のタグを付け、[Releases](https://github.com/ryugou/xreal-sdk-swift/releases)で公開します。変更点と、利用側で必要な対応を書きます。
+1. 「確認する」の4つのコマンドを手元で実行し、すべて成功したことを確かめます。`make docs` で作ったサイトは、`/xreal-sdk-swift/` の下で配信し、表示も確かめます。
+2. 確かめたコミットに `0.1.0` のような番号のタグを付け、[Releases](https://github.com/ryugou/xreal-sdk-swift/releases)で公開します。変更点と、利用側で必要な対応を書き、`.build/XrealEye-docs.tar.gz` を添付します。
 3. 別のパッケージから公開した番号を指定し、取得とビルドができることを確かめます。
-4. GitHub Actionsの「文書の公開」を `main` で実行し、<https://ryugou.github.io/xreal-sdk-swift/> に反映されたことを確かめます。
+4. GitHub Actionsの「文書の公開」を `main` で実行し、<https://ryugou.github.io/xreal-sdk-swift/> に反映されたことを確かめます。最新の版に添付したファイルをそのまま公開するだけで、ビルドと試験はしません。

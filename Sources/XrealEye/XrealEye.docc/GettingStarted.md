@@ -16,7 +16,7 @@
 - XREAL 1Sと、1Sに取り付けたXREAL Eye
 - USB-C端子があり、iOS 17以降で動くiPhone
 - iPhoneと1SをつなぐUSB-Cケーブル
-- Xcode 16.4以降
+- Swift 6に対応するXcode（16以降）
 
 動作を確かめた組み合わせは <doc:StatesAndLimits> に記載します。
 
