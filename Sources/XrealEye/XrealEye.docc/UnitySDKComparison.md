@@ -56,7 +56,7 @@
 
 | 機能 | Unity版 | このパッケージ |
 | --- | --- | --- |
-| [立体表示](https://docs.xreal.com/Rendering/Single%20Pass%20Stereo%20Rendering) | 左右の目の映像を描き、メガネに表示します。 | 使えません。 |
+| [立体表示](https://docs.xreal.com/Rendering/Single%20Pass%20Stereo%20Rendering) | 左右の目の映像を描き、メガネに表示します。 | 使えます。``GlassesSpaceView`` が、目ごとの視点と頭の姿勢を渡し、描いた画像を左右に並べて出します（<doc:DrawingInSpace>）。描画は、SceneKit、RealityKit、Metalなどで利用側が行います。 |
 | [表示の安定化](https://docs.xreal.com/Rendering/Warping) | 頭の動きに合わせて、表示の直前に映像を補正します。 | 使えません。 |
 | [合成レイヤー](https://docs.xreal.com/Overlay/Overlay) | 動画やWebページなどを、通常の3D描画とは別に合成します。 | 使えません。 |
 | [描画の計測](https://docs.xreal.com/Rendering/Render%20Metrics) | フレームレート、表示までの遅れ、間に合わなかったコマの数を記録します。 | 使えません。 |
@@ -66,7 +66,7 @@
 
 | 機能 | Unity版 | このパッケージ |
 | --- | --- | --- |
-| [メガネの情報と設定](https://docs.xreal.com/MigratingFromNRSDKToXREALSDK/intro) | 機種、装着の検知、ボタンの操作、調光の段階、2Dか3Dかの状態を取得し、目標のフレームレートを設定します。 | 一部を使えます。``GlassesControl`` で、ボタンの操作と、2Dか3Dかの状態を受け取り、調光の段階と、明るさ、2Dと3Dを切り替えます。機種、装着、いまの調光の段階は取得できません。目標のフレームレートは、このパッケージが描画をしないため扱いません。 |
+| [メガネの情報と設定](https://docs.xreal.com/MigratingFromNRSDKToXREALSDK/intro) | 機種、装着の検知、ボタンの操作、調光の段階、2Dか3Dかの状態を取得し、目標のフレームレートを設定します。 | 一部を使えます。``GlassesControl`` で、ボタンの操作と、2Dか3Dかの状態を受け取り、調光の段階と、明るさ、2Dと3Dを切り替えます。機種、装着、いまの調光の段階は取得できません。目標のフレームレートは設定できません。 |
 | [ライセンスによる機能の追加](https://docs.xreal.com/Getting%20Started%20with%20XREAL%20SDK) | ライセンスを設定し、追加の機能を使えるようにします。 | 使えません。 |
 | [ControlGlasses](https://docs.xreal.com/Tools/ControlGlasses) | メガネを3D表示に切り替えるAndroidアプリです。状態とファームウェアの版の確認、リフレッシュレートの変更、アプリの自動起動もできます。 | 一部を使えます。``GlassesControl`` で、3D表示への切り替えと、メガネのソフトウェアの版の確認ができます。リフレッシュレートの変更と、アプリの自動起動はできません。 |
 | [ログの自動保存](https://docs.xreal.com/Getting%20Started%20with%20XREAL%20SDK) | アプリを起動するたびに、Androidのログを保存します。 | 使えません。 |

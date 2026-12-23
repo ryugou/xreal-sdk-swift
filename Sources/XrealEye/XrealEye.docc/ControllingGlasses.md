@@ -123,7 +123,7 @@ try await control.setDisplayMode(.stereo)
 try await control.setDisplayMode(.mono)
 ```
 
-左右の目の画像を描くときの視点は、校正値から求めます（<doc:AligningWithCamera>）。
+左右の目の画像を描いて並べるには、``GlassesSpaceView`` を使います（<doc:DrawingInSpace>）。
 
 - メガネが受け付けた後、画面は約2秒途切れてから切り替わります。[Linuxでの記録](https://github.com/kevindurb/xreal-linux/blob/241b0be3dc74900d0dc52ea06cf6b013c1a49087/docs/findings.md#mode-changes-mapped-to-traffic-watcher-run-3)では、画面がいったん外れ、3840×1080だけを受け付ける画面としてつながり直しました。iPhoneが3840×1080で出力するかどうかは、実機で確かめていません。
 - 3Dのままにすると、ふつうの画面も左右の半分ずつに分かれて見えます。アプリを終えるときと背面に移るときは、``GlassesDisplayMode/mono`` に戻してください。

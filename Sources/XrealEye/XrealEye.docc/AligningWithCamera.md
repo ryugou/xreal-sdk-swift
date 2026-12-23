@@ -8,7 +8,7 @@
 | --- | --- |
 | 目的 | 重ねる位置の求め方と、ずれを小さくする方法を示します。 |
 | 読む人 | 現実のものに表示を合わせるアプリの開発者です。 |
-| 範囲 | 位置の計算と描き方です。頭が動いた距離は扱いません。メガネの画面にアプリの表示を出す方法も扱いません。 |
+| 範囲 | 位置の計算と描き方です。頭が動いた距離は扱いません。メガネの画面に出す方法は、<doc:ShowingOnGlasses> と <doc:DrawingInSpace> に記載します。 |
 | 関連文書 | ``GlassesCalibration``、``GlassesViewpoint``、<doc:TrackingHead>、<doc:RecordingVideo>、<doc:ControllingGlasses> |
 
 カメラと左右の目は、位置も向きも視野も違います。1Sには、その値をメガネごとに工場で測ったもの（校正値）が入っています。``GlassesControl/calibration()`` で読み取ると、カメラと目の ``GlassesViewpoint`` が得られ、次のことができます。
@@ -185,7 +185,7 @@ viewer.transform.matrix = viewpoint.transform(for: pose)
 
 RealityKitは、縦の視野と画像の縦横の比から、横の倍率を決め直します。1Sの画面では、左右の端で約8画素ずれます。
 
-左右の目に別の画像を見せるときは、``GlassesCalibration/leftEye`` と ``GlassesCalibration/rightEye`` で1回ずつ描いて並べ、画面の見せ方を ``GlassesDisplayMode/stereo`` にします。
+左右の目に別の画像を見せるときは、``GlassesSpaceView`` を使います。目ごとの視点と、画面に出る時刻の頭の姿勢を受け取って描けます（<doc:DrawingInSpace>）。
 
 ## ずれの原因と大きさ
 

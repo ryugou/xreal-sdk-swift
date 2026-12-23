@@ -143,9 +143,12 @@ struct GlassesViewpointTests {
     private static let near: Float = 0.5
     private static let far: Float = 10
 
-    private static func check(_ picture: Picture) throws {
+    private static let width = 640
+    private static let height = 360
+
+    private static func check(_ picture: TestTexture) throws {
         for (ball, isDrawn) in zip(balls, [true, true, false, true, true, false, false, false]) {
-            let x = Int(ball.point.x * Double(Picture.width)), y = Int((1 - ball.point.y) * Double(Picture.height))
+            let x = Int(ball.point.x * Double(width)), y = Int((1 - ball.point.y) * Double(height))
             let expected = isDrawn ? ball.color : ball.distance == 5 ? blue : .black
             // RealityKitは、広い色域に直して描くため、元の色と少し違います。
             #expect(picture.color(x: x, y: y).isClose(to: expected, tolerance: 64), "\(ball)")
@@ -154,7 +157,7 @@ struct GlassesViewpointTests {
         for ball in balls.prefix(2) {
             let area = CGRect(x: ball.point.x - 0.1, y: ball.point.y - 0.1, width: 0.2, height: 0.2)
             let center = try #require(picture.center(of: red, in: area))
-            #expect(hypot((center.x - ball.point.x) * Double(Picture.width), (center.y - ball.point.y) * Double(Picture.height)) < 1)
+            #expect(hypot((center.x - ball.point.x) * Double(width), (center.y - ball.point.y) * Double(height)) < 1)
         }
     }
 
@@ -177,14 +180,14 @@ struct GlassesViewpointTests {
         scene.rootNode.addChildNode(eye)
         renderer.scene = scene
         renderer.pointOfView = eye
-        let picture = try Picture(device)
+        let picture = try TestTexture(width: Self.width, height: Self.height)
         let commands = try #require(device.makeCommandQueue()?.makeCommandBuffer())
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = picture.texture
         pass.colorAttachments[0].loadAction = .clear
         pass.colorAttachments[0].storeAction = .store
         renderer.render(
-            atTime: 0, viewport: CGRect(x: 0, y: 0, width: Picture.width, height: Picture.height), commandBuffer: commands,
+            atTime: 0, viewport: CGRect(x: 0, y: 0, width: Self.width, height: Self.height), commandBuffer: commands,
             passDescriptor: pass)
         commands.commit()
         commands.waitUntilCompleted()
@@ -193,7 +196,6 @@ struct GlassesViewpointTests {
 
     @available(iOS 18, macOS 15, *)
     @MainActor @Test func RealityKitで近い距離と遠い距離を入れ替えて描くと計算した位置に正しい前後で写る() async throws {
-        let device = try #require(MTLCreateSystemDefaultDevice())
         let renderer = try RealityRenderer()
         // 縦横の画素の大きさが違うと、RealityKitは横を伸び縮みさせます。同じ大きさにして確かめます。
         let viewpoint = Self.viewpoint(focalLength: [0.6, 0.6 * 16 / 9])
@@ -209,43 +211,8 @@ struct GlassesViewpointTests {
         renderer.entities.append(eye)
         renderer.activeCamera = eye
         renderer.cameraSettings.colorBackground = .color(CGColor(gray: 0, alpha: 1))
-        let picture = try Picture(device)
+        let picture = try TestTexture(width: Self.width, height: Self.height)
         for _ in 0..<3 { try await renderer.render(onto: picture.texture) }
         try Self.check(picture)
-    }
-}
-
-/// 描いた結果です。
-private struct Picture {
-    static let width = 640
-    static let height = 360
-    let texture: any MTLTexture
-
-    init(_ device: any MTLDevice) throws {
-        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: .bgra8Unorm_srgb, width: Self.width, height: Self.height, mipmapped: false)
-        descriptor.usage = [.renderTarget, .shaderRead]
-        descriptor.storageMode = .shared
-        texture = try #require(device.makeTexture(descriptor: descriptor))
-    }
-
-    func color(x: Int, y: Int) -> PixelColor {
-        var pixel = [UInt8](repeating: 0, count: 4)
-        texture.getBytes(&pixel, bytesPerRow: 4 * Self.width, from: MTLRegionMake2D(x, y, 1, 1), mipmapLevel: 0)
-        return PixelColor(red: pixel[2], green: pixel[1], blue: pixel[0])
-    }
-
-    /// 範囲の中の、この色の画素の中心です。左下を(0, 0)、右上を(1, 1)とします。
-    func center(of color: PixelColor, in area: CGRect) -> CGPoint? {
-        var (sum, count) = (SIMD2<Double>.zero, 0.0)
-        for y in 0..<Self.height {
-            for x in 0..<Self.width {
-                let point = CGPoint(x: (Double(x) + 0.5) / Double(Self.width), y: 1 - (Double(y) + 0.5) / Double(Self.height))
-                guard area.contains(point), self.color(x: x, y: y).isClose(to: color, tolerance: 64) else { continue }
-                sum += [point.x, point.y]
-                count += 1
-            }
-        }
-        return count > 0 ? CGPoint(x: sum.x / count, y: sum.y / count) : nil
     }
 }

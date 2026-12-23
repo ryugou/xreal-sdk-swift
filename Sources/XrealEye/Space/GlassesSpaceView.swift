@@ -1,0 +1,186 @@
+import QuartzCore
+import SwiftUI
+
+/// 現実の空間に置いたものを、メガネの画面に描くSwiftUIの部品です。
+///
+/// 画面を更新するたびに、目ごとの視点と頭の姿勢を渡して、画像を描かせます。描く仕組みは決めていないため、SceneKit、RealityKit、Metalのどれでも描けます。描くのが画面の更新に間に合わないときは、前の画像を出し続けます。
+///
+/// 画面から外れている間は描きません。Metalを使えない環境では、理由をログに出し、何も出しません。途中で描けなくなったときも、理由をログに出します。続けて描けない間は、最初の1回だけ出します。
+public struct GlassesSpaceView: View {
+    private let content: SpaceContent
+
+    /// - Parameters:
+    ///   - tracker: 頭の姿勢を求める追跡です。表示するだけでは追跡を始めません。追跡を始めるまでは、正面を向いているものとします。
+    ///   - calibration: 目の位置と視野です。``GlassesControl/calibration()`` で読み取ったものを渡します。
+    ///   - displayMode: メガネの画面の見せ方です。``GlassesDisplayMode/stereo`` では、左目の画像を左半分に、右目の画像を右半分に出します。
+    ///   - draw: 画像を描く処理です。前の処理が終わってから、次を呼びます。`async` の処理では、GPUが描き終わるまで待ってから戻ります。
+    public init(
+        tracker: HeadTracker, calibration: GlassesCalibration = .typical, displayMode: GlassesDisplayMode = .mono,
+        draw: @escaping @MainActor (GlassesSpaceFrame) async -> Void
+    ) {
+        content = SpaceContent(
+            calibration: calibration, displayMode: displayMode, pose: { tracker.pose(predicting: $0) }, draw: draw)
+    }
+
+    public var body: some View {
+        SpaceSurface(content: content)
+    }
+}
+
+/// 描いた画像を出す層を、SwiftUIの画面に置きます。
+private struct SpaceSurface {
+    let content: SpaceContent
+}
+
+#if os(macOS)
+extension SpaceSurface: NSViewRepresentable {
+    func makeNSView(context: Context) -> SpaceHost {
+        SpaceHost(SpaceScreen(content))
+    }
+
+    func updateNSView(_ view: SpaceHost, context: Context) {
+        view.screen.show(content)
+    }
+}
+
+final class SpaceHost: NSView {
+    let screen: SpaceScreen
+
+    init(_ screen: SpaceScreen) {
+        self.screen = screen
+        super.init(frame: .zero)
+        wantsLayer = true
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func layout() {
+        super.layout()
+        place()
+    }
+
+    override func viewDidMoveToWindow() {
+        super.viewDidMoveToWindow()
+        screen.remove()
+        place()
+    }
+
+    override func viewDidChangeBackingProperties() {
+        super.viewDidChangeBackingProperties()
+        place()
+    }
+
+    private func place() {
+        guard let window, let layer else { return }
+        screen.place(in: layer, size: bounds.size, scale: window.backingScaleFactor)
+    }
+}
+#else
+extension SpaceSurface: UIViewRepresentable {
+    func makeUIView(context: Context) -> SpaceHost {
+        SpaceHost(SpaceScreen(content))
+    }
+
+    func updateUIView(_ view: SpaceHost, context: Context) {
+        view.screen.show(content)
+    }
+}
+
+final class SpaceHost: UIView {
+    let screen: SpaceScreen
+
+    init(_ screen: SpaceScreen) {
+        self.screen = screen
+        super.init(frame: .zero)
+    }
+
+    @available(*, unavailable)
+    required init?(coder: NSCoder) { nil }
+
+    override func layoutSubviews() {
+        super.layoutSubviews()
+        place()
+    }
+
+    override func didMoveToWindow() {
+        super.didMoveToWindow()
+        screen.remove()
+        place()
+    }
+
+    private func place() {
+        guard window != nil else { return }
+        screen.place(in: layer, size: bounds.size, scale: traitCollection.displayScale)
+    }
+}
+#endif
+
+/// 画面に置かれている間だけ、描き続けます。
+@MainActor
+final class SpaceScreen {
+    private static let log = EventLog("GlassesSpaceView")
+
+    private let loop: SpaceLoop?
+    /// 描く層を更新します。画面に置かれている間だけあります。
+    private var refresher: SpaceRefresher?
+
+    /// - Parameter compositor: 用意できていなければ、理由をログに出し、何も描きません。
+    init(_ content: SpaceContent, compositor: Result<SpaceCompositor, any Error> = SpaceCompositor.shared) {
+        switch compositor {
+        case .success(let compositor):
+            loop = SpaceLoop(content, compositor: compositor)
+        case .failure(let reason):
+            loop = nil
+            Self.log.failed(to: "prepare drawing", reason)
+        }
+    }
+
+    deinit {
+        refresher?.stop()
+    }
+
+    func show(_ content: SpaceContent) {
+        loop?.show(content)
+    }
+
+    /// 描く層を `parent` に入れ、大きさを合わせます。
+    func place(in parent: CALayer, size: CGSize, scale: CGFloat) {
+        let pixels = CGSize(width: (size.width * scale).rounded(), height: (size.height * scale).rounded())
+        guard let loop, pixels.width >= 1, pixels.height >= 1 else { return remove() }
+        CATransaction.begin()
+        CATransaction.setDisableActions(true)
+        defer { CATransaction.commit() }
+        let layer = refresher?.layer ?? CAMetalLayer()
+        layer.frame = CGRect(origin: .zero, size: size)
+        layer.contentsScale = scale
+        layer.drawableSize = pixels
+        if refresher == nil { run(loop, on: layer, in: parent) }
+    }
+
+    /// 層を外します。画面に出ないままの画像がたまった層には、置き直しても更新が届かないため、使い回しません。
+    func remove() {
+        guard let refresher else { return }
+        self.refresher = nil
+        refresher.stop()
+        refresher.layer.removeFromSuperlayer()
+        loop?.close()
+    }
+
+    private func run(_ loop: SpaceLoop, on layer: CAMetalLayer, in parent: CALayer) {
+        layer.device = loop.compositor.device
+        layer.pixelFormat = SpacePicturePool.pixelFormat
+        layer.isOpaque = true
+        layer.backgroundColor = CGColor(gray: 0, alpha: 1)
+        parent.addSublayer(layer)
+        loop.open()
+        let refresher = SpaceRefresher(layer: layer) { update in
+            let drawable = update.drawable
+            loop.refresh(
+                drawable.texture, deadline: update.targetTimestamp, displayTime: update.targetPresentationTimestamp,
+                present: { $0.present(drawable) })
+        }
+        self.refresher = refresher
+        refresher.start()
+    }
+}

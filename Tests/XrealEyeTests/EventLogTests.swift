@@ -25,4 +25,19 @@ struct EventLogTests {
         ]
         #expect(try await reader.events(including: expected) == expected)
     }
+
+    @Test func 続けて失敗する間は最初の1回だけ出す() async throws {
+        let reader = PackageLog(component)
+        var failures = FailureLog(component, "draw")
+        // 3回目だけ、うまくいきます。
+        let results = (1...5).map { turn in
+            failures.attempt { () throws -> Int in
+                guard turn == 3 else { throw Failure.refused(status: turn) }
+                return turn
+            }
+        }
+        #expect(results == [nil, nil, 3, nil, nil])
+        let expected = [1, 4].map { LoggedEvent(.error, "failed to draw: refused(status: \($0))") }
+        #expect(try await reader.events(including: expected) == expected)
+    }
 }
