@@ -1,7 +1,6 @@
 import Foundation
 import Metal
 import QuartzCore
-import simd
 import Testing
 @testable import XrealEye
 
@@ -10,76 +9,54 @@ import Testing
 struct SpaceLoopTests {
     @Test func 描き終わるまで次を描かせず前の画像を残す() async throws {
         let gate = Gate()
-        var count = 0
-        let bench = try SpaceBench(width: 16, height: 9, displayMode: .mono) { frame in
-            count += 1
-            let color: PixelColor = count == 1 ? .red : .blue
-            try? await TestTexture.fill(frame.targets[0].texture) { _, _ in color }
-            if count == 2 { await gate.wait() }
-        }
-        #expect(await bench.refresh())
-        #expect(bench.screen.color(x: 8, y: 4) == .red)
-        for _ in 0..<3 { #expect(await !bench.refresh(waiting: 0.05)) }
-        #expect(count == 2)
-        #expect(bench.screen.color(x: 8, y: 4) == .red)
-        gate.open()
-        #expect(await bench.refresh())
-        #expect(bench.screen.color(x: 8, y: 4) == .blue)
-    }
-
-    @Test func 間に合った画像を優先し間に合わなければ遅れて描き終えた画像を出す() async throws {
-        let colors: [PixelColor] = [.red, .blue, .red, .blue]
-        let gates = colors.map { _ in Gate() }
         var (started, finished) = (0, 0)
         let bench = try SpaceBench(width: 16, height: 9, displayMode: .mono) { frame in
-            let turn = started
             started += 1
-            try? await TestTexture.fill(frame.targets[0].texture) { _, _ in colors[turn] }
-            await gates[turn].wait()
+            let color: PixelColor = started == 1 ? .red : .blue
+            try? await TestTexture(frame.targets[0].texture).fill { _, _ in color }
+            if started == 2 { await gate.wait() }
             finished += 1
         }
-        #expect(await !bench.refresh(waiting: 0))
-        gates[0].open()
-        #expect(await waitUntil { finished == 1 })
-        // 1枚目は遅れたため、間に合った2枚目を出します。
-        gates[1].open()
         #expect(await bench.refresh())
-        #expect(bench.screen.color(x: 8, y: 4) == .blue)
-        #expect(await !bench.refresh(waiting: 0))
-        gates[2].open()
-        #expect(await waitUntil { finished == 3 })
-        // 4枚目が間に合わないため、遅れた3枚目を出します。
-        #expect(await bench.refresh(waiting: 0.05))
         #expect(bench.screen.color(x: 8, y: 4) == .red)
-        gates[3].open()
+        for _ in 0..<3 { #expect(await bench.refresh(waiting: 0.05)) }
+        #expect(started == 2)
+        #expect(bench.screen.color(x: 8, y: 4) == .red)
+        gate.open()
+        #expect(await waitUntil { finished == 2 })
+        #expect(await bench.refresh(waiting: 0))
+        #expect(bench.screen.color(x: 8, y: 4) == .blue)
     }
 
     @Test func 画面に出る時刻の姿勢を渡し追跡できない間は最後の姿勢を渡す() async throws {
-        let requests = Requests()
-        let turned = HeadPose(orientation: simd_quatf(angle: 0.5, axis: [0, 1, 0]))
+        let turned = HeadPose.turned(left: 30)
+        let script = PoseScript(nil)
         var frames: [GlassesSpaceFrame] = []
-        let bench = try SpaceBench(width: 16, height: 9, displayMode: .mono, pose: requests.answer) { frames.append($0) }
+        let bench = try SpaceBench(width: 16, height: 9, displayMode: .mono, pose: script) { frames.append($0) }
         #expect(await bench.refresh())
-        requests.pose = turned
+        script.follow(turned)
         // 遅れて動く環境でも確かめられるよう、ずっと先に出るものとします。
         let before = CACurrentMediaTime()
-        #expect(await bench.refresh(displayedIn: 100))
-        requests.pose = nil
+        #expect(await bench.refresh(period: 100))
+        script.follow(nil)
         #expect(await bench.refresh())
         #expect(frames.map(\.pose) == [.front, turned, turned])
-        #expect((before + 100...CACurrentMediaTime() + 100).contains(frames[1].displayTime))
-        #expect((90...100).contains(requests.intervals[1]))
+        #expect((before + 100...CACurrentMediaTime() + 131).contains(frames[1].displayTime))
+        // 描かせるときと出すときに、それぞれ画面に出るまでの時間を渡して、姿勢を求めます。描き終えたら、期限を待たずに出します。
+        #expect(script.intervals.count == 6)
+        #expect(script.intervals[2...3].allSatisfy { (100...131).contains($0) })
     }
 
     @Test func 描く内容と見せ方を途中で替える() async throws {
         let bench = try SpaceBench(width: 32, height: 9, displayMode: .mono) { frame in
-            try? await TestTexture.fill(frame.targets[0].texture) { _, _ in .red }
+            try? await TestTexture(frame.targets[0].texture).fill { _, _ in .red }
         }
-        #expect(await bench.refresh())
+        // 使い終わったテクスチャがたまってから替えます。
+        for _ in 0..<3 { #expect(await bench.refresh()) }
         #expect(bench.screen.color(x: 24, y: 4) == .red)
         bench.show(SpaceContent(calibration: .typical, displayMode: .stereo, pose: { _ in nil }) { frame in
             for (target, color) in zip(frame.targets, [PixelColor.red, .blue]) {
-                try? await TestTexture.fill(target.texture) { _, _ in color }
+                try? await TestTexture(target.texture).fill { _, _ in color }
             }
         })
         #expect(await bench.refresh())
@@ -133,9 +110,9 @@ struct SpaceLoopTests {
         let log = PackageLog("GlassesSpaceView")
         let compositor = try SpaceCompositor()
         let bench = try SpaceBench(width: 16, height: 9, displayMode: .mono, compositor: compositor) { frame in
-            try? await TestTexture.fill(frame.targets[0].texture) { _, _ in .red }
+            try? await TestTexture(frame.targets[0].texture).fill { _, _ in .red }
         }
-        try await TestTexture.fill(bench.screen.texture) { _, _ in .blue }
+        try await bench.screen.fill { _, _ in .blue }
         let exhausted = ExhaustedQueue(compositor.context.queue)
         for _ in 0..<3 { #expect(await !bench.refresh()) }
         #expect(bench.screen.color(x: 8, y: 4) == .blue)
@@ -157,24 +134,61 @@ struct SpaceLoopTests {
         let expected = LoggedEvent(.error, "failed to show frame: \(MTLCommandBufferErrorDomain) \(MTLCommandBufferError.timeout.rawValue)")
         #expect(try await log.count(of: expected) == 1)
     }
-}
 
-/// 頭の姿勢を求められた時刻を記録し、決めた姿勢を返します。
-private final class Requests: @unchecked Sendable {
-    private let lock = NSLock()
-    private var log: [TimeInterval] = []
-    private var current: HeadPose?
-
-    var pose: HeadPose? {
-        get { lock.withLock { current } }
-        set { lock.withLock { current = newValue } }
-    }
-    var intervals: [TimeInterval] { lock.withLock { log } }
-
-    func answer(_ interval: TimeInterval) -> HeadPose? {
-        lock.withLock {
-            log.append(interval)
-            return current
+    @Test func 描き終わらない間は前の画像をいまの向きに合わせて出し直す() async throws {
+        let gate = Gate()
+        var (started, finished) = (0, 0)
+        let script = PoseScript(.front)
+        let bench = try Scenery.bench(width: 320, height: 90, displayMode: .stereo, pose: script) { frame in
+            started += 1
+            await Scenery.draw(frame)
+            if started == 2 { await gate.wait() }
+            finished += 1
         }
+        #expect(await bench.refresh())
+        // 2枚目は、待っても描き終わりません。その後の更新では、待たずに出します。
+        for (turn, limit) in [(Float(0.5), 0.05), (1, 10), (1.4, 10)] {
+            script.follow(.turned(left: turn))
+            let start = CACurrentMediaTime()
+            #expect(await bench.refresh(waiting: limit))
+            #expect(CACurrentMediaTime() - start < 5)
+            await Scenery.check(bench.screen, displayMode: .stereo, for: .turned(left: turn))
+        }
+        #expect(started == 2)
+        // 遅れて描き終えた2枚目は、次の更新で出します。1枚目では、左の端が足りません。
+        gate.open()
+        #expect(await waitUntil { finished == 2 })
+        script.follow(.turned(left: 1.9))
+        #expect(await bench.refresh(waiting: 0))
+        await Scenery.check(bench.screen, displayMode: .stereo, for: .turned(left: 1.9))
+    }
+
+    @Test func 間に合いそうになければ前の画像を先に出してから次の更新に出る画像を描かせる() async throws {
+        let script = PoseScript(.front)
+        var displayTimes: [Double] = []
+        let bench = try Scenery.bench(width: 32, height: 9, displayMode: .stereo, pose: script) { frame in
+            displayTimes.append(frame.displayTime)
+            // 1枚目だけ、描くのに時間がかかります。
+            if displayTimes.count == 1 { try? await Task.sleep(for: .milliseconds(200)) }
+        }
+        #expect(await bench.refresh(period: 100))
+        #expect(script.intervals.map { ($0 / 100).rounded() } == [1, 1])
+        // 0.1秒しか待てなければ、先に100秒後の姿勢で1枚目を出し、200秒後に出る画像を描かせます。
+        #expect(await bench.refresh(waiting: 0.1, period: 100))
+        #expect(script.intervals.dropFirst(2).map { ($0 / 100).rounded() } == [1, 2])
+        #expect(await waitUntil { displayTimes.count == 2 })
+        #expect(((displayTimes[1] - displayTimes[0]) / 100).rounded() == 1)
+        // 速く描き終えても、すぐには待つ形に戻しません。
+        #expect(await bench.refresh(waiting: 0.1, period: 100))
+        #expect(script.intervals.dropFirst(4).map { ($0 / 100).rounded() } == [1, 2])
+        // 速く描き終えることが続けば、待つ形に戻します。ほかの試験と重なって遅れると、数え直しになります。
+        var turns = 0
+        repeat {
+            turns += 1
+            script.clear()
+            #expect(await waitUntil { displayTimes.count == turns + 2 })
+            #expect(await bench.refresh(waiting: 0.1, period: 100))
+        } while script.intervals.map { ($0 / 100).rounded() } != [1, 1] && turns < 200
+        #expect((2..<200).contains(turns))
     }
 }

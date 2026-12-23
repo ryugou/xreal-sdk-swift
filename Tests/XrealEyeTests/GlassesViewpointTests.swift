@@ -146,7 +146,7 @@ struct GlassesViewpointTests {
     private static let width = 640
     private static let height = 360
 
-    private static func check(_ picture: TestTexture) throws {
+    private static func check(_ picture: TestTexture) async throws {
         for (ball, isDrawn) in zip(balls, [true, true, false, true, true, false, false, false]) {
             let x = Int(ball.point.x * Double(width)), y = Int((1 - ball.point.y) * Double(height))
             let expected = isDrawn ? ball.color : ball.distance == 5 ? blue : .black
@@ -156,12 +156,12 @@ struct GlassesViewpointTests {
         // 赤い球の中心は、計算した位置から1画素も離れません。
         for ball in balls.prefix(2) {
             let area = CGRect(x: ball.point.x - 0.1, y: ball.point.y - 0.1, width: 0.2, height: 0.2)
-            let center = try #require(picture.center(of: red, in: area))
+            let center = try #require(await picture.center(of: red, in: area))
             #expect(hypot((center.x - ball.point.x) * Double(width), (center.y - ball.point.y) * Double(height)) < 1)
         }
     }
 
-    @Test func SceneKitで描くと計算した位置に正しい前後で写る() throws {
+    @Test func SceneKitで描くと計算した位置に正しい前後で写る() async throws {
         let device = try #require(MTLCreateSystemDefaultDevice())
         let renderer = SCNRenderer(device: device, options: nil)
         let viewpoint = Self.viewpoint(focalLength: [0.6, 1.1])
@@ -190,8 +190,8 @@ struct GlassesViewpointTests {
             atTime: 0, viewport: CGRect(x: 0, y: 0, width: Self.width, height: Self.height), commandBuffer: commands,
             passDescriptor: pass)
         commands.commit()
-        commands.waitUntilCompleted()
-        try Self.check(picture)
+        await commands.completed()
+        try await Self.check(picture)
     }
 
     @available(iOS 18, macOS 15, *)
@@ -213,6 +213,6 @@ struct GlassesViewpointTests {
         renderer.cameraSettings.colorBackground = .color(CGColor(gray: 0, alpha: 1))
         let picture = try TestTexture(width: Self.width, height: Self.height)
         for _ in 0..<3 { try await renderer.render(onto: picture.texture) }
-        try Self.check(picture)
+        try await Self.check(picture)
     }
 }

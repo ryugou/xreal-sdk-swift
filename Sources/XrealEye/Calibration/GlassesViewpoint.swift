@@ -5,7 +5,7 @@ import simd
 ///
 /// 場所は、正面を基準にした座標で表します。右がX、上がY、手前がZで、単位はm、原点は両目の真ん中です。向きは ``HeadPose`` と同じです。
 ///
-/// 画像の中の位置は、左下を(0, 0)、右上を(1, 1)として表します。VisionとCore Imageと同じ向きです。画像は、カメラでは受け取った映像、目では16:9の画面です。
+/// 画像の中の位置は、左下を(0, 0)、右上を(1, 1)として表します。VisionとCore Imageと同じ向きです。画像は、カメラでは受け取った映像、目では16:9の画面、``GlassesSpaceFrame`` の視点では描く先のテクスチャです。
 public struct GlassesViewpoint: Equatable, Sendable {
     /// 頭の座標での位置です。
     let position: SIMD3<Float>
@@ -76,5 +76,5 @@ public struct GlassesViewpoint: Equatable, Sendable {
     }
 
     /// 正面を基準にした、視点の向きです。
-    private func facing(_ pose: HeadPose) -> simd_quatf { pose.orientation * orientation }
+    func facing(_ pose: HeadPose) -> simd_quatf { pose.orientation * orientation }
 }

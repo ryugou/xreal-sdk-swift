@@ -183,7 +183,7 @@ viewer.components.set(ProjectiveTransformCameraComponent(projectionMatrix: proje
 viewer.transform.matrix = viewpoint.transform(for: pose)
 ```
 
-RealityKitは、縦の視野と画像の縦横の比から、横の倍率を決め直します。1Sの画面では、左右の端で約8画素ずれます。
+RealityKitは、縦の視野と画像の縦横の比から、横の倍率を決め直します。1Sの目の視点をそのまま使うと、画面の左右の端で約8画素ずれます。``GlassesSpaceView`` が渡す視点では、ずれません。
 
 左右の目に別の画像を見せるときは、``GlassesSpaceView`` を使います。目ごとの視点と、画面に出る時刻の頭の姿勢を受け取って描けます（<doc:DrawingInSpace>）。
 

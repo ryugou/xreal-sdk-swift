@@ -12,9 +12,9 @@ struct SpacePictureTests {
         var used: Set<ObjectIdentifier> = []
         // 出し終えた画像を持っているのは、GPUだけです。
         for _ in 0..<3 {
-            let picture = try pool.picture(for: layout)
+            let picture = try pool.picture(for: layout, pose: .front)
             used.insert(ObjectIdentifier(picture.textures[0]))
-            try compositor.compose(picture, onto: screen.texture) {
+            try compositor.compose(picture, for: .front, onto: screen.texture) {
                 $0.encodeWaitForEvent(blocker, value: 1)
             }
         }
@@ -23,7 +23,7 @@ struct SpacePictureTests {
         // GPUが読み終えると戻ります。取り出した画像は持ち続けて、3枚とも出てくるまで待ちます。
         var taken: [SpacePicture] = []
         #expect(await waitUntil {
-            if let picture = try? pool.picture(for: layout) { taken.append(picture) }
+            if let picture = try? pool.picture(for: layout, pose: .front) { taken.append(picture) }
             return used.isSubset(of: taken.map { ObjectIdentifier($0.textures[0]) })
         })
     }
@@ -33,7 +33,7 @@ struct SpacePictureTests {
         let layout = SpaceLayout(displayMode: .mono, calibration: .typical, width: 16, height: 9)
         let (used, shared) = (LockedBox<Set<ObjectIdentifier>>([]), LockedBox(0))
         await repeatConcurrently(20_000) { _ in
-            guard let picture = try? pool.picture(for: layout) else { return }
+            guard let picture = try? pool.picture(for: layout, pose: .front) else { return }
             let texture = ObjectIdentifier(picture.textures[0])
             used.mutate { if !$0.insert(texture).inserted { shared.mutate { $0 += 1 } } }
             used.mutate { $0.remove(texture) }

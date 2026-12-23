@@ -7,8 +7,9 @@ import Testing
 @MainActor
 struct GlassesSpaceViewTests {
     @Test func 画面に置いている間だけ描かせ置き直しても描かせる() async throws {
+        let script = PoseScript(nil)
         var count = 0
-        let screen = SpaceScreen(SpaceContent(calibration: .typical, displayMode: .mono, pose: { _ in nil }) { _ in count += 1 })
+        let screen = SpaceScreen(SpaceContent(calibration: .typical, displayMode: .mono, pose: script.answer) { _ in count += 1 })
         let parent = CALayer()
         screen.place(in: parent, size: .zero, scale: 2)
         #expect(parent.sublayers == nil)
@@ -17,9 +18,9 @@ struct GlassesSpaceViewTests {
             screen.place(in: parent, size: size, scale: 2)
             #expect(await waitUntil { count > start }, "大きさ \(size)")
             // 画面に出ていない層には、3枚出した後は更新が届きません。届かなくなってから置き直しても、また届くことを確かめます。
-            var drawn = 0
-            for _ in 0..<20 where drawn != count {
-                drawn = count
+            var updates = 0
+            for _ in 0..<20 where updates != script.intervals.count {
+                updates = script.intervals.count
                 try await Task.sleep(for: .milliseconds(100))
             }
             weak var placed: CAMetalLayer?
@@ -80,15 +81,17 @@ struct GlassesSpaceViewTests {
         #expect(layer() == nil)
     }
 
-    @Test func SwiftUIの画面に置くと画面の画素の数だけ描かせる() async throws {
+    @Test func SwiftUIの画面に置くと画面の画素に合わせた大きさで描かせる() async throws {
         var sizes: [SIMD2<Int>] = []
         let host = ViewHost(GlassesSpaceView(tracker: HeadTracker { _ in }) { frame in
             sizes.append([frame.targets[0].texture.width, frame.targets[0].texture.height])
         })
         #expect(await waitUntil { !sizes.isEmpty })
         let layer = try #require(host.layer(CAMetalLayer.self))
-        #expect(sizes[0] == [Int(layer.bounds.width * layer.contentsScale), Int(layer.bounds.height * layer.contentsScale)])
         #expect(layer.bounds.size == CGSize(width: 120, height: 80))
+        let layout = SpaceLayout(
+            displayMode: .mono, calibration: .typical, width: Int(120 * layer.contentsScale), height: Int(80 * layer.contentsScale))
+        #expect(sizes[0] == [layout.width, layout.height])
     }
 
     @Test func 描く用意ができなければ理由をログに出し何も置かない() async throws {
