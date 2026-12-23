@@ -6,7 +6,7 @@
 
 | 項目 | 内容 |
 | --- | --- |
-| 目的 | 左右の目の画像を描く手順と、メガネの画面を3Dに切り替える手順を示します。 |
+| 目的 | 左右の目の画像を描く手順、メガネの画面を3Dに切り替える手順、描く量の決め方を示します。 |
 | 読む人 | 3Dの物体をメガネに見せるアプリの開発者です。 |
 | 範囲 | ``GlassesSpaceView`` で3Dの物体を描く方法です。動画や文字を出す方法は <doc:ShowingPanels> に、カメラの映像から物体の場所を決める方法は <doc:AligningWithCamera> に記載します。 |
 | 関連文書 | ``GlassesSpaceView``、<doc:ShowingPanels>、<doc:ShowingOnGlasses>、<doc:TrackingHead>、<doc:ControllingGlasses> |
@@ -271,9 +271,63 @@ struct SpaceDemo: View {
 
 3Dに切り替えるときと、2Dに戻るときの注意は、<doc:ControllingGlasses> に記載します。
 
+## 描く量を決める
+
+``GlassesSpaceView/onMetrics(_:)`` を付けると、描くのにかかった時間や、画面の更新に間に合わなかった回数が、約1秒ごとに届きます。物体の数や細かさは、実機で値を見ながら決めます。
+
+次の例では、値を視界の下に出します。`glasses` と `drawer` は、前の例で作るものです。`gauge` は、画面を出す前に `try Gauge()` で作ります。
+
+```swift
+/// 板に映す、計測した値です。
+@MainActor @Observable
+final class Reading {
+    var text = "計測中"
+}
+
+/// 計測した値を、板に映します。
+@MainActor
+final class Gauge {
+    let board: GlassesPanel
+    private let reading = Reading()
+
+    init() throws {
+        board = try GlassesPanel(position: [0, -0.3, -2], width: 1) { [reading] in
+            Text(reading.text).font(.system(size: 36)).monospacedDigit()
+        }
+        board.isFixedToHead = true
+    }
+
+    func show(_ metrics: GlassesSpaceMetrics) {
+        reading.text = """
+            描いた画像：\(metrics.frameCount)枚
+            描く時間：平均\(Int(metrics.averageDrawingTime * 1000)) ms、最長\(Int(metrics.longestDrawingTime * 1000)) ms
+            間に合わない更新：\(metrics.refreshCount)回のうち\(metrics.missedRefreshCount)回
+            """
+    }
+}
+```
+
+```swift
+GlassesSpaceView(
+    tracker: glasses.tracker, calibration: glasses.calibration, displayMode: glasses.displayMode,
+    panels: [gauge.board], draw: drawer.draw
+)
+.onMetrics(gauge.show)
+```
+
+| 値 | 読み方 |
+| --- | --- |
+| ``GlassesSpaceMetrics/frameCount`` | 画面が更新された回数（``GlassesSpaceMetrics/refreshCount``）より少ないと、動く物体がなめらかに見えません。 |
+| ``GlassesSpaceMetrics/averageDrawingTime`` | 画面の更新の間隔より長ければ、描く量を減らします。メインスレッドの空きを待つ時間も入るため、ほかの重い処理をメインスレッドから外すと、短くなることがあります。 |
+| ``GlassesSpaceMetrics/longestDrawingTime`` | 平均より大幅に長ければ、ときどき動きが止まって見えます。 |
+| ``GlassesSpaceMetrics/missedRefreshCount`` | 頭の動きの補正も間に合わなかった回数です。多いと、頭を動かしたときに、物体も板も揺れて見えます。GPUの使いすぎで増えるため、描く量を減らします。 |
+| ``GlassesSpaceMetrics/averagePredictionTime`` | 頭の動きを見込みで補っている長さです。長いほど、急に動かしたときのずれが大きくなります。 |
+
 ## シミュレータで試す
 
 <doc:ShowingOnGlasses> の手順で外部の画面をつなぐと、左右に並んだ画像を確かめられます。3840×1080は選べないため、1920×1080の画面に、横を半分に縮めて出ます。シミュレータはメガネとつながらないので、`displayMode` に ``GlassesDisplayMode/stereo`` を直接渡してください。
+
+計測した値は、実機の目安になりません。シミュレータでは、画面の更新の知らせが一部しか届かないため、軽い描画でも、約3割が間に合わない更新になります。
 
 ## 制約
 
