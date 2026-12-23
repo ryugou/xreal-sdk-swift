@@ -9,7 +9,7 @@
 | 目的 | 頭の向きを描画に使う手順と、ずれの直し方を示します。 |
 | 読む人 | メガネに仮想の物体を映すアプリの開発者です。 |
 | 範囲 | 頭の向きの追跡です。頭の位置は求めません。メガネの画面にアプリの表示を出す方法は扱いません。 |
-| 関連文書 | ``HeadTracker``、<doc:GettingStarted>、<doc:StatesAndLimits>、<doc:Protocol> |
+| 関連文書 | ``HeadTracker``、<doc:SelectingByGaze>、<doc:GettingStarted>、<doc:StatesAndLimits>、<doc:Protocol> |
 
 ``HeadTracker`` は、1Sが送り続けるセンサーの値から頭の向きを求めます。値を受け取るだけで、メガネには何も求めません。XREAL Eyeを取り付けていない1Sでも使えます。
 

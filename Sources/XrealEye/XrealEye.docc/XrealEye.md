@@ -20,6 +20,7 @@ XREAL 1Sから、取り付けたXREAL Eyeのカラー映像と、頭の向きを
 - 受信中のコマを、撮影の日時の入った写真にします。
 - 受信中の映像を、音声や重ねた画像と一緒に動画へ録画できます。
 - 頭の向きを追い、いつでも正面を合わせ直せます。
+- 頭の正面にあるものを、見続けて選べます。
 - 外部のパッケージに依存しません。
 
 アプリの状態に合わせた開始と停止は、利用側で行います。公式のSDKにある機能のうち、どれを使えるかは <doc:UnitySDKComparison> に示します。
@@ -57,10 +58,13 @@ XREAL 1Sから、取り付けたXREAL Eyeのカラー映像と、頭の向きを
 ### 頭の向き
 
 - <doc:TrackingHead>
+- <doc:SelectingByGaze>
 - ``HeadTracker``
 - ``HeadTrackingMode``
 - ``HeadTrackingPhase``
 - ``HeadPose``
+- ``GazeSelector``
+- ``GazeSelectorError``
 
 ### 途切れた理由
 

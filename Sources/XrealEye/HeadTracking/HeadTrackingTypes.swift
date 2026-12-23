@@ -45,4 +45,7 @@ public struct HeadPose: Equatable, Sendable {
     ///
     /// 座標は、右がX、上がY、手前がZです。SceneKitとRealityKitのカメラと同じ向きなので、カメラの向きにそのまま使えます。
     public let orientation: simd_quatf
+
+    /// 頭の正面の方向です。長さは1で、座標は ``orientation`` と同じです。正面にあるものを調べるときに使います。
+    public var direction: SIMD3<Float> { orientation.act([0, 0, -1]) }
 }
