@@ -1,0 +1,37 @@
+# 手元で生成して確かめた文書のサイトを、GitHub Pagesで公開します。
+# 最新の版のReleasesに添付したファイルをそのまま公開し、GitHub上では生成、ビルド、試験をしません。
+name: 文書の公開
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: 公開
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: 最新の版に添付した文書を取り出す
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |-
+          gh release download --repo "$GITHUB_REPOSITORY" --pattern XrealEye-docs.tar.gz
+          mkdir site
+          tar -xzf XrealEye-docs.tar.gz -C site
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: site
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

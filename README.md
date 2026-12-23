@@ -1,3 +1,45 @@
 # xreal-sdk-swift
 
-XREAL 1Sに取り付けたXREAL Eyeのカラー映像を、iOSアプリからSwiftで受け取る非公式のライブラリです。
+| 項目 | 内容 |
+| --- | --- |
+| 目的 | パッケージの概要と、文書への入口を示します。 |
+| 読む人 | 利用を検討する開発者と、変更に参加する人です。 |
+| 範囲 | 概要と案内です。手順、公開API、制約は[文書のサイト](https://ryugou.github.io/xreal-sdk-swift/)に記載します。 |
+| 関連文書 | [文書のサイト](https://ryugou.github.io/xreal-sdk-swift/)、[CONTRIBUTING.md](CONTRIBUTING.md)、[LICENSE](LICENSE) |
+
+XREAL 1Sに取り付けたXREAL Eyeのカラー映像を、iOSアプリで受け取るSwift Packageです。Unityは使いません。
+
+XREAL社が提供または承認したものではない、非公式のライブラリです。公開されていない通信の仕組みを使うため、メガネのソフトウェアの更新で動かなくなることがあります。
+
+## できること
+
+- 映像の開始と停止を求め、メガネが停止を受け付けたかどうかまで知らせます。
+- 映像が途切れると、理由を知らせて自動で接続し直します。
+- HEVCの映像を復号し、コマを `CVPixelBuffer` で渡します。
+
+外部のパッケージには依存しません。画面への表示、録画、頭の動きの追跡などの機能はありません。
+
+## 対応環境
+
+- iOS 17以降で、USB-C端子のあるiPhone
+- XREAL 1Sと、1Sに取り付けたXREAL Eye
+- Swift 6に対応するXcode（16以降）
+
+自動試験では、公開資料に合わせて作った模擬メガネを使います。このパッケージとしての実機での確認は済んでいません。確かめたXcodeとiOSの版などの詳しい状況は[状態・停止と制約](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/statesandlimits/)に記載します。
+
+1.0.0より前は、公開APIが変わることがあります。版ごとの変更は[Releases](https://github.com/ryugou/xreal-sdk-swift/releases)に記載します。
+
+## 文書
+
+| ページ | 内容 |
+| --- | --- |
+| [はじめる](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/gettingstarted/) | パッケージの追加、必要な権限、利用例、動作の確かめ方 |
+| [状態・停止と制約](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/statesandlimits/) | 状態の変化、再接続、停止の結果、制約、確認の状況 |
+| [公開API](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/) | 型とメソッドの説明 |
+| [Unity版SDKとの機能差](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/unitysdkcomparison/) | 公式のSDKにあり、このパッケージにない機能 |
+| [Eyeとの通信](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/protocol/) | 接続先、手順、メッセージの形と根拠 |
+| [ライセンスと出典](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/licenseandsources/) | 再利用の条件、参照した資料、商標 |
+
+## ライセンス
+
+[MIT License](LICENSE)で提供します。
