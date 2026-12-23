@@ -15,7 +15,7 @@
 
 ソースコードと文書は、MIT Licenseで提供します。著作権表示と許諾の文を残せば、商用のアプリにも使えます。無保証です。正確な条件は[LICENSE](https://github.com/ryugou/xreal-sdk-swift/blob/main/LICENSE)で確かめてください。
 
-外部のパッケージ、ライブラリ、素材は含みません。Appleのフレームワーク（CoreMedia、CoreVideo、Foundation、Network、VideoToolbox）は、OSに含まれるものを使います。
+外部のパッケージ、ライブラリ、素材は含みません。Appleのフレームワークは、OSに含まれるものを使います。
 
 ## 参照した資料
 

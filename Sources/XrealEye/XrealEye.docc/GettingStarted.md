@@ -9,7 +9,7 @@
 | 目的 | パッケージの追加から、実機での表示までの手順を示します。 |
 | 読む人 | 初めて `XrealEye` を使う開発者です。 |
 | 範囲 | 必要なもの、追加の方法、権限、利用例、動作の確かめ方です。 |
-| 関連文書 | <doc:StatesAndLimits>、``EyeStreamClient`` |
+| 関連文書 | <doc:StatesAndLimits>、``EyeStreamClient``、``EyePreview`` |
 
 ## 必要なもの
 
@@ -22,7 +22,7 @@
 
 ## パッケージを追加する
 
-Xcodeでは「File」メニューの「Add Package Dependencies…」を選び、次のURLを指定します。依存の条件には「Up to Next Minor Version」を選び、`0.1.0` を指定します。
+Xcodeでは「File」メニューの「Add Package Dependencies…」を選び、次のURLを指定します。依存の条件には「Up to Next Minor Version」を選び、`0.2.0` を指定します。
 
 ```
 https://github.com/ryugou/xreal-sdk-swift.git
@@ -32,7 +32,7 @@ https://github.com/ryugou/xreal-sdk-swift.git
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ryugou/xreal-sdk-swift.git", .upToNextMinor(from: "0.1.0")),
+    .package(url: "https://github.com/ryugou/xreal-sdk-swift.git", .upToNextMinor(from: "0.2.0")),
 ],
 targets: [
     .target(
@@ -55,12 +55,11 @@ targets: [
 
 iPhoneのカメラは使わないため、`NSCameraUsageDescription` は不要です。機器の探索も行わないため、`NSBonjourServices` も不要です。
 
-## 映像を受け取る
+## 映像を表示する
 
-``EyeStreamClient`` を1つ作り、状態の変化と復号したコマを受け取ります。知らせは内部のキューから届くため、画面に使う値はメインスレッドで更新します。
+``EyeStreamClient`` を1つ作り、``EyePreview`` に渡します。映像は受信中だけ表示され、途切れている間と止めた後は消えます。状態の知らせは内部のキューから届くため、画面に使う値はメインスレッドで更新します。
 
 ```swift
-import CoreImage
 import Observation
 import SwiftUI
 import XrealEye
@@ -68,32 +67,10 @@ import XrealEye
 @MainActor @Observable
 final class EyeCamera {
     private(set) var phase = EyeStreamPhase.stopped
-    private(set) var image: CGImage?
 
-    @ObservationIgnored private let context = CIContext()
-    @ObservationIgnored private lazy var client = EyeStreamClient { [weak self] event in
-        guard let self else { return }
-        DispatchQueue.main.async { self.receive(event) }
-    }
-
-    func start() {
-        client.start()
-    }
-
-    func stop() async -> EyeStopResult {
-        await client.stopAndConfirm()
-    }
-
-    private func receive(_ event: EyeStreamEvent) {
-        switch event {
-        case .phase(let phase):
-            self.phase = phase
-            // 途切れた後の古いコマを、いまの映像として見せないようにします。
-            if phase != .live { image = nil }
-        case .frame(let frame):
-            let picture = CIImage(cvPixelBuffer: frame.pixelBuffer)
-            image = context.createCGImage(picture, from: picture.extent)
-        }
+    @ObservationIgnored private(set) lazy var client = EyeStreamClient { [weak self] event in
+        guard let self, case .phase(let phase) = event else { return }
+        DispatchQueue.main.async { self.phase = phase }
     }
 }
 
@@ -103,18 +80,15 @@ struct EyeCameraView: View {
 
     var body: some View {
         VStack {
-            if let image = camera.image {
-                Image(decorative: image, scale: 1)
-                    .resizable()
-                    .scaledToFit()
-            }
+            EyePreview(camera.client)
+                .aspectRatio(16 / 9, contentMode: .fit)
             Text(status)
             Button("始める") {
                 stopResult = nil
-                camera.start()
+                camera.client.start()
             }
             Button("止める") {
-                Task { stopResult = await camera.stop() }
+                Task { stopResult = await camera.client.stopAndConfirm() }
             }
         }
     }
@@ -133,6 +107,23 @@ struct EyeCameraView: View {
 ```
 
 理由は型で届きます。画面に出す文言は、アプリの言葉づかいや言語に合わせて利用側で用意します。
+
+## コマを処理する
+
+画像として処理するときは、``EyeStreamEvent/frame(_:)`` で復号したコマを1枚ずつ受け取ります。続きの知らせを待たせないよう、時間のかかる処理は別のキューへ移します。
+
+```swift
+import CoreImage
+import XrealEye
+
+let client = EyeStreamClient { event in
+    guard case .frame(let frame) = event else { return }
+    let picture = CIImage(cvPixelBuffer: frame.pixelBuffer)
+    // Core ImageやVisionなどで処理します。
+}
+```
+
+コマを自分で描くときは、状態が ``EyeStreamPhase/live`` でなくなったら画像を消します。古いコマを、いまの映像と見間違えないようにするためです。
 
 ## 動作を確かめる
 

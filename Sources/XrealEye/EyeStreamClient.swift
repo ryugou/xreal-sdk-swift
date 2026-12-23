@@ -13,10 +13,13 @@ public final class EyeStreamClient: @unchecked Sendable {
 
     private let endpoint: EyeEndpoint
     private let timing: EyeStreamTiming
+    /// 画面の部品に、受信中のコマを渡します。
+    let preview = EyePreviewFeed()
     private let onEvent: @Sendable (EyeStreamEvent) -> Void
     private let queue = DispatchQueue(label: "eye.stream", qos: .userInitiated)
     private let decodeLoop = EyeDecodeLoop()
     private let clock = ContinuousClock()
+    private let ticker: EyeTicker
 
     // 以下は `queue` の中だけで使います。古い接続からの通知と、古い世代の復号結果は捨てます。
     private var wanted = false
@@ -38,7 +41,6 @@ public final class EyeStreamClient: @unchecked Sendable {
     private var pendingStop: EyeStopRequest?
     private var failures = 0
     private var retryWork: DispatchWorkItem?
-    private var timer: DispatchSourceTimer?
     private var lastFrameAt: ContinuousClock.Instant?
     private var lastIssue: EyeVideoIssue?
 
@@ -52,7 +54,11 @@ public final class EyeStreamClient: @unchecked Sendable {
     init(endpoint: EyeEndpoint, timing: EyeStreamTiming, onEvent: @escaping @Sendable (EyeStreamEvent) -> Void) {
         self.endpoint = endpoint
         self.timing = timing
-        self.onEvent = onEvent
+        self.onEvent = { [preview] event in
+            preview.receive(event)
+            onEvent(event)
+        }
+        ticker = EyeTicker(queue: queue, interval: timing.tick)
         decodeLoop.setOutput { [weak self] event in
             guard let self else { return }
             self.queue.async { self.handleDecoded(event) }
@@ -60,7 +66,6 @@ public final class EyeStreamClient: @unchecked Sendable {
     }
 
     deinit {
-        timer?.cancel()
         video?.cancel()
         control?.cancel()
     }
@@ -354,17 +359,7 @@ public final class EyeStreamClient: @unchecked Sendable {
     // MARK: - 期限・途切れ・接続し直し
 
     private func updateTimer() {
-        let needed = wanted || pendingStop != nil
-        if needed, timer == nil {
-            let source = DispatchSource.makeTimerSource(queue: queue)
-            source.schedule(deadline: .now() + timing.tick, repeating: timing.tick)
-            source.setEventHandler { [weak self] in self?.tick() }
-            source.resume()
-            timer = source
-        } else if !needed, let timer {
-            timer.cancel()
-            self.timer = nil
-        }
+        ticker.run(wanted || pendingStop != nil) { [weak self] in self?.tick() }
     }
 
     private func tick() {

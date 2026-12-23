@@ -16,8 +16,9 @@ XREAL社が提供または承認したものではない、非公式のライブ
 - 映像の開始と停止を求め、メガネが停止を受け付けたかどうかまで知らせます。
 - 映像が途切れると、理由を知らせて自動で接続し直します。
 - HEVCの映像を復号し、コマを `CVPixelBuffer` で渡します。
+- 受信中の映像を表示する、SwiftUIの部品があります。
 
-外部のパッケージには依存しません。画面への表示、録画、頭の動きの追跡などの機能はありません。
+外部のパッケージには依存しません。公式のSDKにある機能のうち、どれを使えるかは[Unity版SDKとの機能差](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/unitysdkcomparison/)に示します。
 
 ## 対応環境
 
@@ -36,7 +37,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 | [はじめる](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/gettingstarted/) | パッケージの追加、必要な権限、利用例、動作の確かめ方 |
 | [状態・停止と制約](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/statesandlimits/) | 状態の変化、再接続、停止の結果、制約、確認の状況 |
 | [公開API](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/) | 型とメソッドの説明 |
-| [Unity版SDKとの機能差](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/unitysdkcomparison/) | 公式のSDKにあり、このパッケージにない機能 |
+| [Unity版SDKとの機能差](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/unitysdkcomparison/) | 公式のSDKの機能ごとの、使えるかどうか |
 | [Eyeとの通信](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/protocol/) | 接続先、手順、メッセージの形と根拠 |
 | [ライセンスと出典](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/licenseandsources/) | 再利用の条件、参照した資料、商標 |
 

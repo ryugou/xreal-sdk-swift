@@ -47,7 +47,7 @@ final class EyeEventRecorder: @unchecked Sendable {
 
 /// 条件が満たされるまで待ち、満たされたらすぐに `true` を返します。
 /// 30秒たっても満たされなければ `false` を返します。負荷の高い環境の遅れを失敗と取り違えない長さにしています。
-func waitUntil(_ condition: @Sendable () -> Bool) async -> Bool {
+func waitUntil(isolation: isolated (any Actor)? = #isolation, _ condition: () -> Bool) async -> Bool {
     let clock = ContinuousClock()
     let deadline = clock.now + .seconds(30)
     while clock.now < deadline {
@@ -55,6 +55,19 @@ func waitUntil(_ condition: @Sendable () -> Bool) async -> Bool {
         try? await Task.sleep(for: .milliseconds(20))
     }
     return condition()
+}
+
+/// `work` を、いくつものスレッドから同時に、合わせて `count` 回呼び、すべて終わるまで待ちます。
+///
+/// 錠で守るはずの値が守られていないと、途中の値が見えるか、異常終了します。
+func repeatConcurrently(_ count: Int, _ work: @escaping @Sendable (Int) -> Void) async {
+    await withCheckedContinuation { continuation in
+        // `async` の処理を動かすスレッドをふさがないよう、別のスレッドから呼びます。
+        DispatchQueue.global(qos: .userInitiated).async {
+            DispatchQueue.concurrentPerform(iterations: count, execute: work)
+            continuation.resume()
+        }
+    }
 }
 
 /// 画素の色です。
@@ -66,6 +79,8 @@ struct PixelColor: Equatable, Sendable {
     /// 試験用の映像の左半分と右半分の色です。
     static let red = PixelColor(red: 220, green: 30, blue: 30)
     static let blue = PixelColor(red: 30, green: 30, blue: 220)
+    /// 何も描かれていない画素の色です。
+    static let black = PixelColor(red: 0, green: 0, blue: 0)
 
     func isClose(to other: PixelColor, tolerance: Int) -> Bool {
         abs(Int(red) - Int(other.red)) <= tolerance && abs(Int(green) - Int(other.green)) <= tolerance
