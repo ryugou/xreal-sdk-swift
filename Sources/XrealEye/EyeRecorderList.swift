@@ -14,6 +14,6 @@ final class EyeRecorderList: @unchecked Sendable {
     func receive(_ event: EyeStreamEvent) {
         guard case .frame(let frame) = event else { return }
         let time = CMClockGetTime(CMClockGetHostTimeClock())
-        for recorder in lock.withLock({ recorders.allObjects }) { recorder.append(frame.pixelBuffer, at: time) }
+        for recorder in lock.withLock({ recorders.allObjects }) { recorder.append(frame, at: time) }
     }
 }

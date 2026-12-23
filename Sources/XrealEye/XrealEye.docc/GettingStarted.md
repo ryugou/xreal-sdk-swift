@@ -22,7 +22,7 @@
 
 ## パッケージを追加する
 
-Xcodeでは「File」メニューの「Add Package Dependencies…」を選び、次のURLを指定します。依存の条件には「Up to Next Minor Version」を選び、`0.3.0` を指定します。
+Xcodeでは「File」メニューの「Add Package Dependencies…」を選び、次のURLを指定します。依存の条件には「Up to Next Minor Version」を選び、`0.4.0` を指定します。
 
 ```
 https://github.com/ryugou/xreal-sdk-swift.git
@@ -32,7 +32,7 @@ https://github.com/ryugou/xreal-sdk-swift.git
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ryugou/xreal-sdk-swift.git", .upToNextMinor(from: "0.3.0")),
+    .package(url: "https://github.com/ryugou/xreal-sdk-swift.git", .upToNextMinor(from: "0.4.0")),
 ],
 targets: [
     .target(

@@ -12,6 +12,7 @@ final class EyeDecodeLoop: @unchecked Sendable {
         let generation: Int
         let parameterSets: HEVCParameterSets
         let receivedAt: Date
+        let capturedAt: UInt64
     }
 
     /// 待ちの上限です。30fpsで約1秒分、または8MBとします。
@@ -42,10 +43,10 @@ final class EyeDecodeLoop: @unchecked Sendable {
         }
     }
 
-    func submit(_ unit: HEVCAccessUnit, parameterSets: HEVCParameterSets, generation: Int, receivedAt: Date) {
+    func submit(_ unit: HEVCAccessUnit, tag: Tag) {
         let startDraining: Bool = lock.withLock {
-            guard generation == self.generation else { return false }
-            pending.push(unit, item: Tag(generation: generation, parameterSets: parameterSets, receivedAt: receivedAt))
+            guard tag.generation == generation else { return false }
+            pending.push(unit, item: tag)
             guard !draining, !pending.isEmpty else { return false }
             draining = true
             return true
@@ -65,7 +66,8 @@ final class EyeDecodeLoop: @unchecked Sendable {
                     continue
                 }
                 sequence += 1
-                let frame = EyeFrame(pixelBuffer: buffer, receivedAt: entry.item.receivedAt, sequence: sequence)
+                let frame = EyeFrame(
+                    pixelBuffer: buffer, receivedAt: entry.item.receivedAt, capturedAt: entry.item.capturedAt, sequence: sequence)
                 emit(.frame(frame, generation: entry.item.generation), generation: entry.item.generation)
             } catch {
                 emit(.failure(error, generation: entry.item.generation), generation: entry.item.generation)

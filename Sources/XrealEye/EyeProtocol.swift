@@ -35,7 +35,7 @@ enum EyeProtocol {
     static let videoMetadataLength = 97
     /// 映像1メッセージの上限です。1280×720のHEVC 1コマより十分に大きく、壊れた長さで際限なく待たない値にします。
     static let maxVideoPayload = 4 * 1024 * 1024
-    /// 制御1メッセージの上限です。開始と停止の応答は数バイトですが、自発の通知（0x278Aなど）の大きさの上限は確かめられていません。
+    /// 制御1メッセージの上限です。観測された最大は校正値の約220 KBですが、自発の通知（0x278Aなど）の大きさの上限は確かめられていません。
     /// 通知のために映像を受け取れなくならないよう余裕を持たせ、それでも際限なく待たない値にします。
     static let maxControlPayload = 1024 * 1024
     /// 頭の動き1メッセージの上限です。観測された長さは128バイトです。形が変わっても読み飛ばせるよう、余裕を持たせます。
@@ -92,6 +92,8 @@ enum EyeCommand: Equatable, Sendable {
     case softwareVersion
     case dspVersion
     case displayMode
+    /// メガネごとに工場で測った値（校正値）です。
+    case calibration
     /// 0から9までです。
     case setBrightness(UInt8)
     case setDimming(GlassesDimming)
@@ -105,6 +107,7 @@ enum EyeCommand: Equatable, Sendable {
         case .softwareVersion: 0x271D
         case .dspVersion: 0x272D
         case .displayMode: 0x2821
+        case .calibration: 0x271F
         case .setBrightness: 0x271C
         case .setDimming: 0x2727
         case .setDisplayMode: 0x2822
@@ -116,7 +119,7 @@ enum EyeCommand: Equatable, Sendable {
         switch self {
         // 解像度などは変えず、メガネの既定のまま受け取ります。
         case .startStream, .stopStream: [0x1A, 0x00]
-        case .softwareVersion, .dspVersion, .displayMode: [0x18, 0x00]
+        case .softwareVersion, .dspVersion, .displayMode, .calibration: [0x18, 0x00]
         case .setBrightness(let level): Self.setting(level)
         case .setDimming(let dimming): Self.setting(dimming.value)
         case .setDisplayMode(let mode): Self.setting(mode.value)
@@ -285,13 +288,23 @@ struct EyeControlReply: Equatable, Sendable {
     }
 }
 
-/// 映像メッセージの本体から、HEVC（Annex-B）の部分を取り出します。付帯情報の時刻と番号は形が確かめられていないため使いません。
-enum EyeVideoPacket {
-    static func annexB(from payload: Data) throws(EyeVideoIssue) -> Data {
+/// 映像メッセージの本体です。付帯情報のうち、使うのは撮影した時刻だけです。
+struct EyeVideoPacket {
+    /// 撮影した時刻の位置です。数値はリトルエンディアンです。
+    private static let capturedAtOffset = 24
+
+    /// コマを撮影した時刻です。頭の動きと同じ、メガネの時計で測ります。単位はナノ秒です。
+    let capturedAt: UInt64
+    /// HEVC（Annex-B）の部分です。
+    let annexB: Data
+
+    init(_ payload: Data) throws(EyeVideoIssue) {
         guard payload.count >= EyeProtocol.videoMetadataLength else {
             throw .messageTooShort(length: payload.count, minimum: EyeProtocol.videoMetadataLength)
         }
-        return Data(payload.dropFirst(EyeProtocol.videoMetadataLength))
+        let metadata = [UInt8](payload.prefix(EyeProtocol.videoMetadataLength))
+        capturedAt = metadata.littleEndian(UInt64.self, at: Self.capturedAtOffset)
+        annexB = Data(payload.dropFirst(EyeProtocol.videoMetadataLength))
     }
 }
 

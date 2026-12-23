@@ -16,6 +16,7 @@ struct HeadPoseModel {
     private var front = simd_quatd.identity
     /// 揺れを抑えるときに、ゆっくり頭を追いかける向きです。
     private var follower: simd_quatd?
+    private var history = HeadHistory()
 
     init(mode: HeadTrackingMode) {
         self.mode = mode
@@ -26,10 +27,13 @@ struct HeadPoseModel {
 
     mutating func update(_ sample: MotionSample) {
         let step = filter.update(sample)
-        guard mode == .stabilizedZeroDoF, let head = filter.orientation else { return }
-        let current = follower ?? head
-        let behind = (current.inverse * head).shortestAngle / Self.softAngle
-        follower = simd_slerp(current, head, min(step / Self.followingTime * (1 + behind * behind), 1))
+        guard let head = filter.orientation else { return }
+        if mode == .stabilizedZeroDoF {
+            let current = follower ?? head
+            let behind = (current.inverse * head).shortestAngle / Self.softAngle
+            follower = simd_slerp(current, head, min(step / Self.followingTime * (1 + behind * behind), 1))
+        }
+        history.record(head: head, follower: mode == .stabilizedZeroDoF ? follower : nil, at: sample.timestamp)
     }
 
     /// いま向いている方を正面にします。水平を保つときは、左右の向きだけを合わせます。
@@ -49,11 +53,23 @@ struct HeadPoseModel {
         filter.reset()
         front = .identity
         follower = nil
+        history = HeadHistory()
     }
 
     /// 最新の値から `interval` 秒後の姿勢です。
     func pose(after interval: Double) -> HeadPose? {
-        guard let head = filter.orientation(after: interval) else { return nil }
+        filter.orientation(after: interval).map { pose(head: $0, follower: follower) }
+    }
+
+    /// メガネの時計の時刻での姿勢です。記録が残っていない時刻と、先すぎる時刻には `nil` を返します。
+    func pose(at timestamp: UInt64) -> HeadPose? {
+        guard let latest = history.latest else { return nil }
+        if timestamp <= latest { return history.orientation(at: timestamp).map { pose(head: $0.head, follower: $0.follower) } }
+        let ahead = Double(timestamp - latest) / 1e9
+        return ahead <= HeadTracker.longestPrediction ? pose(after: ahead) : nil
+    }
+
+    private func pose(head: simd_quatd, follower: simd_quatd?) -> HeadPose {
         let relative = switch mode {
         case .threeDoF: front.inverse * head
         case .stabilizedZeroDoF: (follower ?? head).inverse * head

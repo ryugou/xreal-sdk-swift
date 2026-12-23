@@ -144,6 +144,21 @@ struct GlassesControlTests {
         await #expect(throws: GlassesControlError.replyUnreadable) { try await harness.control.displayMode() }
     }
 
+    @Test func 約220KBの校正値を読み取る() async throws {
+        let harness = try await Harness()
+        harness.glasses.settings.calibration = try TestCalibration.fullSize()
+        #expect(harness.glasses.settings.calibration.utf8.count > 215_000)
+        await harness.connect()
+        let calibration = try await harness.control.calibration()
+        #expect(calibration.camera != nil)
+        #expect(try calibration == GlassesCalibration(factoryRecord: TestCalibration.record))
+        harness.glasses.settings.calibration = "{}"
+        await #expect(throws: GlassesControlError.calibrationUnreadable(field: "display")) { try await harness.control.calibration() }
+        harness.glasses.setBehavior { $0.settingReply = .unreadable }
+        await #expect(throws: GlassesControlError.replyUnreadable) { try await harness.control.calibration() }
+        #expect(harness.phases == [.connecting, .connected])
+    }
+
     @Test func 明るさと調光と画面の見せ方を変える() async throws {
         let harness = try await Harness()
         await harness.connect()
@@ -221,6 +236,30 @@ struct GlassesControlTests {
         #expect(try await harness.control.softwareVersion() == harness.glasses.settings.softwareVersion)
         #expect(harness.phases == phases)
         #expect(harness.glasses.controlConnectionCount == connections)
+    }
+
+    @Test func 校正値だけは長く待ち期限が過ぎたら理由を知らせる() async throws {
+        let timing = EyeHarness.timing {
+            $0.replyTimeout = 5
+            $0.calibrationTimeout = 12
+        }
+        let harness = try await Harness(timing: timing)
+        harness.glasses.settings.calibration = TestCalibration.record
+        await harness.connect()
+        let phases = harness.phases
+        harness.glasses.setBehavior { $0.settingDelay = 6 }
+        #expect(try await harness.control.calibration().camera != nil)
+        harness.glasses.setBehavior {
+            $0.settingDelay = 0
+            $0.unansweredKinds = [0x271F, 0x272D]
+        }
+        let start = ContinuousClock.now
+        await #expect(throws: GlassesControlError.replyTimedOut) { try await harness.control.calibration() }
+        let middle = ContinuousClock.now
+        await #expect(throws: GlassesControlError.replyTimedOut) { try await harness.control.dspVersion() }
+        #expect(middle - start >= .seconds(timing.calibrationTimeout))
+        #expect(ContinuousClock.now - middle < .seconds(timing.calibrationTimeout))
+        #expect(harness.phases == phases)
     }
 
     @Test func 差した直後のように応答がない間はつなぎ直し続け応答するとつながる() async throws {

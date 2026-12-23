@@ -37,6 +37,14 @@ struct HEVCTestClip: Decodable, Sendable {
         }
     }
 
+    /// 映像メッセージの付帯情報に、撮影した時刻を入れます。
+    static func stamped(_ message: Data, capturedAt: UInt64) -> Data {
+        var message = message
+        let start = EyeProtocol.headerLength + 24
+        withUnsafeBytes(of: capturedAt.littleEndian) { message.replaceSubrange(start..<(start + $0.count), with: $0) }
+        return message
+    }
+
     /// メガネと同じ形の映像メッセージです。見出し、付帯情報97バイト、Annex-Bの順に並びます。
     private static func eyeMessage(_ annexB: Data) -> Data {
         EyeMessage(kind: EyeProtocol.videoKind, payload: Data(count: EyeProtocol.videoMetadataLength) + annexB).encoded

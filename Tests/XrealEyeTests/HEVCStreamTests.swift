@@ -135,7 +135,7 @@ struct HEVCStreamTests {
         var parser = HEVCStreamParser()
         var results: [HEVCDecoder.Result] = []
         for message in try framer.append(messages.reduce(Data(), +)) {
-            let output = parser.consume(annexB: try EyeVideoPacket.annexB(from: message.payload))
+            let output = parser.consume(annexB: try EyeVideoPacket(message.payload).annexB)
             for unit in output.accessUnits {
                 results.append(try decoder.decode(unit, parameterSets: try #require(parser.parameterSets)))
             }

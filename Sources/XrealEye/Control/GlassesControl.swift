@@ -89,6 +89,13 @@ public final class GlassesControl: @unchecked Sendable {
         try await text(.dspVersion)
     }
 
+    /// 左右の目とEyeのカメラの、位置と向きと視野を読み取ります。
+    ///
+    /// メガネごとに工場で測った値で、使っている間は変わりません。約220 KBあるため、ほかの読み取りより時間がかかります。
+    public func calibration() async throws(GlassesControlError) -> GlassesCalibration {
+        try GlassesCalibration(factoryRecord: try await text(.calibration))
+    }
+
     /// 画面の明るさを変えます。
     ///
     /// - Parameter level: ``brightnessLevels`` のどれかです。大きいほど明るくなります。
@@ -210,8 +217,8 @@ public final class GlassesControl: @unchecked Sendable {
 
     private func send(_ command: EyeCommand, for question: Question?) {
         guard let control else { return }
-        current = Current(
-            request: control.send(command), deadline: clock.now + .seconds(timing.replyTimeout), question: question)
+        let timeout = command == .calibration ? timing.calibrationTimeout : timing.replyTimeout
+        current = Current(request: control.send(command), deadline: clock.now + .seconds(timeout), question: question)
     }
 
     private func received(_ message: EyeMessage) {

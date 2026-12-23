@@ -76,6 +76,8 @@ final class MockGlasses: @unchecked Sendable {
     private static let unsolicitedKind: UInt16 = 0x278A
     /// 上限を超える長さです。
     static let corruptLength: UInt32 = 0xFFFF_FFF0
+    /// コマごとに進める、撮影した時刻です。単位はナノ秒です。
+    static let captureInterval: UInt64 = 33_333_333
     /// 1回に読む量（バイト）です。
     private static let readChunk = 4096
 
@@ -369,10 +371,11 @@ final class MockGlasses: @unchecked Sendable {
         let count: Int
         if case .coalesced(let size) = behavior.delivery { count = max(size, 1) } else { count = 1 }
         for _ in 0..<count {
-            messages.append(frameMessages[nextFrame])
+            streamFrames += 1
+            messages.append(HEVCTestClip.stamped(
+                frameMessages[nextFrame], capturedAt: UInt64(streamFrames) * Self.captureInterval))
             nextFrame = (nextFrame + 1) % frameMessages.count
         }
-        streamFrames += count
         write(messages, to: video)
     }
 

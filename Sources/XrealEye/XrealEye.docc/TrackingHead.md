@@ -62,7 +62,7 @@ struct HeadTrackedView: UIViewRepresentable {
 }
 ```
 
-メガネの画面では、黒い部分が透けて見えます。上下の視野の25度は、公式のSDKが[カメラの設定](https://docs.xreal.com/Camera/Camera)で勧める値です。
+メガネの画面では、黒い部分が透けて見えます。上下の視野の25度は、公式のSDKが[カメラの設定](https://docs.xreal.com/Camera/Camera)で勧める値です。目の位置と視野を、つないだメガネに合わせる方法は <doc:AligningWithCamera> に記載します。
 
 `predicting` には、向きを読み取ってから、描いた画像が目に届くまでの秒数を渡します。この時間は、アプリの描き方で変わります。頭を左右に振ったとき、箱が頭に引きずられて見えるなら増やし、頭と反対に行き過ぎるなら減らして合わせてください。
 

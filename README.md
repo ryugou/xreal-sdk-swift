@@ -20,6 +20,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 - 受信中のコマを、撮影の日時の入った写真にします。
 - 受信中の映像を、音声や重ねた画像と一緒に動画へ録画できます。
 - 頭の向きを追い、いつでも正面を合わせ直せます。
+- カメラと左右の目の位置と視野を読み取り、現実の場所に合わせて物体を重ねられます。
 - 頭の正面にあるものを、見続けて選べます。
 - メガネの版を読み取り、明るさなどを変え、ボタンや温度の知らせを受け取ります。
 - 途切れたことや、iPhoneの電池と温度の問題を画面に出す、SwiftUIの部品があります。
@@ -44,6 +45,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 | [写真を撮る](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/takingphotos/) | 受信中の1コマを写真にする手順と、写真アプリへの保存 |
 | [録画する](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/recordingvideo/) | 録画の始め方と終え方、音声の加え方、画像の重ね方 |
 | [頭の向きを追う](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/trackinghead/) | 描画での使い方、正面の合わせ直し、追い方の切り替え |
+| [景色に位置を合わせて重ねる](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/aligningwithcamera/) | カメラの映像とメガネの画面に、印や3Dの物体を重ねる方法、ずれの原因 |
 | [正面にあるものを選ぶ](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/selectingbygaze/) | 見続けて選ぶ手順と、時間の調整 |
 | [メガネを操作する](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/controllingglasses/) | 情報の読み取り、明るさなどの変更、2Dと3Dの切り替え、ボタンなどの知らせ |
 | [問題を利用者に知らせる](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/showingnotices/) | 途切れ、電池、温度の知らせの表示と、表示する条件 |

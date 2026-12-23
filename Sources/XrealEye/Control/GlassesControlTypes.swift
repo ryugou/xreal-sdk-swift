@@ -85,4 +85,6 @@ public enum GlassesControlError: Error, Equatable, Sendable {
     case rejected(status: UInt32)
     /// 応答を読めませんでした。
     case replyUnreadable
+    /// 校正値の記録を読めませんでした。足りない欄か、ありえない値の欄の名前が付きます。記録の全体を読めなければ、空の文字列です。
+    case calibrationUnreadable(field: String)
 }
