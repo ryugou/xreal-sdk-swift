@@ -17,6 +17,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 - 映像が途切れると、理由を知らせて自動で接続し直します。
 - 受信中のコマを、撮影の日時の入った写真にします。
 - HEVCの映像を復号し、コマを `CVPixelBuffer` で渡します。
+- 受信中の映像を、音声や重ねた画像と一緒に動画へ録画できます。
 - 受信中の映像を表示する、SwiftUIの部品があります。
 
 外部のパッケージには依存しません。公式のSDKにある機能のうち、どれを使えるかは[Unity版SDKとの機能差](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/unitysdkcomparison/)に示します。
@@ -38,6 +39,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 | [はじめる](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/gettingstarted/) | パッケージの追加、必要な権限、利用例、動作の確かめ方 |
 | [写真を撮る](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/takingphotos/) | 受信中の1コマを写真にする手順と、写真アプリへの保存 |
 | [状態・停止と制約](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/statesandlimits/) | 状態の変化、再接続、停止の結果、制約、確認の状況 |
+| [録画する](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/recordingvideo/) | 録画の始め方と終え方、音声の加え方、画像の重ね方 |
 | [公開API](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/) | 型とメソッドの説明 |
 | [Unity版SDKとの機能差](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/unitysdkcomparison/) | 公式のSDKの機能ごとの、使えるかどうか |
 | [Eyeとの通信](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/protocol/) | 接続先、手順、メッセージの形と根拠 |
