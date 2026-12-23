@@ -26,10 +26,10 @@ struct PixelWork {
 struct TestTexture: @unchecked Sendable {
     let texture: any MTLTexture
 
-    init(width: Int, height: Int) throws {
+    init(width: Int, height: Int, pixelFormat: MTLPixelFormat = .bgra8Unorm_srgb) throws {
         let device = try #require(MTLCreateSystemDefaultDevice())
         let descriptor = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: .bgra8Unorm_srgb, width: width, height: height, mipmapped: false)
+            pixelFormat: pixelFormat, width: width, height: height, mipmapped: false)
         descriptor.usage = [.renderTarget, .shaderRead]
         descriptor.storageMode = .shared
         texture = try #require(device.makeTexture(descriptor: descriptor))
@@ -45,14 +45,26 @@ struct TestTexture: @unchecked Sendable {
         return PixelColor(red: pixel[2], green: pixel[1], blue: pixel[0])
     }
 
-    /// すべての画素の色です。左上から右へ、行ごとに並びます。シミュレータでは1画素ずつ読むと遅いため、まとめて読みます。
+    /// すべての画素の色です。左上から右へ、行ごとに並びます。
     var colors: [PixelColor] {
-        var bytes = [UInt8](repeating: 0, count: 4 * texture.width * texture.height)
-        texture.getBytes(
-            &bytes, bytesPerRow: 4 * texture.width, from: MTLRegionMake2D(0, 0, texture.width, texture.height), mipmapLevel: 0)
+        let bytes = bytes
         return stride(from: 0, to: bytes.count, by: 4).map {
             PixelColor(red: bytes[$0 + 2], green: bytes[$0 + 1], blue: bytes[$0])
         }
+    }
+
+    /// どの画素も透けないかどうかです。
+    var isOpaque: Bool {
+        let bytes = bytes
+        return stride(from: 3, to: bytes.count, by: 4).allSatisfy { bytes[$0] == 255 }
+    }
+
+    /// すべての画素の、青、緑、赤、濃さの値です。シミュレータでは1画素ずつ読むと遅いため、まとめて読みます。
+    private var bytes: [UInt8] {
+        var bytes = [UInt8](repeating: 0, count: 4 * texture.width * texture.height)
+        texture.getBytes(
+            &bytes, bytesPerRow: 4 * texture.width, from: MTLRegionMake2D(0, 0, texture.width, texture.height), mipmapLevel: 0)
+        return bytes
     }
 
     /// 範囲の中の、この色の画素の中心です。左下を(0, 0)、右上を(1, 1)とします。
@@ -87,13 +99,18 @@ struct TestTexture: @unchecked Sendable {
     }
 
     /// 画素ごとに決めた色で塗ります。GPUだけが読めるテクスチャにも塗れます。塗り終えてから戻ります。
-    func fill(_ color: @escaping @Sendable (_ x: Int, _ y: Int) -> PixelColor) async throws {
+    ///
+    /// - Parameter alpha: 画素の濃さです。色には、濃さを掛けた値を渡します。
+    func fill(
+        alpha: @escaping @Sendable (_ x: Int, _ y: Int) -> UInt8 = { _, _ in 255 },
+        _ color: @escaping @Sendable (_ x: Int, _ y: Int) -> PixelColor
+    ) async throws {
         let (width, height) = (texture.width, texture.height)
         let bytes = await PixelWork.drawing.run {
             (0..<width * height).flatMap { index in
                 let (y, x) = index.quotientAndRemainder(dividingBy: width)
                 let color = color(x, y)
-                return [color.blue, color.green, color.red, 255]
+                return [color.blue, color.green, color.red, alpha(x, y)]
             }
         }
         let commands = try #require(texture.device.makeCommandQueue()?.makeCommandBuffer())

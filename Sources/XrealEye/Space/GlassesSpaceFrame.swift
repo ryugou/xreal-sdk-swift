@@ -7,7 +7,7 @@ public struct GlassesSpaceFrame {
     public struct Target {
         /// 画像を描く視点です。仮想のカメラの位置と投影行列を、ここから求めます。描いた後に頭の向きが変わっても画面の端が欠けにくいよう、画面より上下左右に1.5度ずつ広い範囲が写ります。
         public let viewpoint: GlassesViewpoint
-        /// 描く先です。画面より広い範囲を描くため、画面より大きくなります。形式は `bgra8Unorm_srgb` です。前の画像が残っていることがあるため、全体を塗りつぶしてから描きます。黒は、メガネでは透けて見えます。
+        /// 描く先です。画面より広い範囲を描くため、画面より大きくなります。形式は `bgra8Unorm_srgb` です。前の画像が残っていることがあるため、全体を透明な黒で塗りつぶしてから描きます。黒いところと透明なところは、メガネでは透けて見えます。物体の奥に置いた ``GlassesPanel`` は、透明なところから見えます。
         public let texture: any MTLTexture
     }
 

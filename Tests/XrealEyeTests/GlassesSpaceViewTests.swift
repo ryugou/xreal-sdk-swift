@@ -94,6 +94,17 @@ struct GlassesSpaceViewTests {
         #expect(sizes[0] == [layout.width, layout.height])
     }
 
+    @Test func SwiftUIの画面に板だけを置いて更新する() async throws {
+        let times = LockedBox<[TimeInterval]>([])
+        let panel = try GlassesPanel.centered { time in
+            times.mutate { $0.append(time) }
+            return nil
+        }
+        let host = ViewHost(GlassesSpaceView(tracker: HeadTracker { _ in }, panels: [panel]))
+        #expect(await waitUntil { !times.value.isEmpty })
+        #expect(try #require(host.layer(CAMetalLayer.self)).pixelFormat == SpaceCompositor.screenFormat)
+    }
+
     @Test func 描く用意ができなければ理由をログに出し何も置かない() async throws {
         let log = PackageLog("GlassesSpaceView")
         let content = SpaceContent(calibration: .typical, displayMode: .mono, pose: { _ in nil }) { _ in }

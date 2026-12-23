@@ -1,11 +1,11 @@
 import QuartzCore
 import SwiftUI
 
-/// 現実の空間に置いたものを、メガネの画面に描くSwiftUIの部品です。
+/// 現実の空間に置いたものを、メガネの画面に出すSwiftUIの部品です。
 ///
-/// 画面を更新するたびに、目ごとの視点と頭の姿勢を渡して、画像を描かせます。描く仕組みは決めていないため、SceneKit、RealityKit、Metalのどれでも描けます。
-///
-/// 描いた画像は、描いた後に頭の向きが変わった分だけずらして、画面に出します。描くのが画面の更新に間に合わないときも、前の画像を、いまの向きに合わせて出し直します。
+/// 出せるものは2つあります。片方だけでも、両方を重ねても使えます。
+/// - 3Dの物体：画面を更新するたびに、目ごとの視点と頭の姿勢を渡して、画像を描かせます。描く仕組みは決めていないため、SceneKit、RealityKit、Metalのどれでも描けます。描いた画像は、描いた後に頭の向きが変わった分だけずらして、画面に出します。描くのが画面の更新に間に合わないときも、前の画像を、いまの向きに合わせて出し直します。
+/// - 板：動画、カメラの映像、SwiftUIの表示などを映す、四角い板です。``GlassesPanel`` で作ります。
 ///
 /// 画面から外れている間は描きません。Metalを使えない環境では、理由をログに出し、何も出しません。途中で描けなくなったときも、理由をログに出します。続けて描けない間は、最初の1回だけ出します。
 public struct GlassesSpaceView: View {
@@ -15,13 +15,15 @@ public struct GlassesSpaceView: View {
     ///   - tracker: 頭の姿勢を求める追跡です。表示するだけでは追跡を始めません。追跡を始めるまでは、正面を向いているものとします。
     ///   - calibration: 目の位置と視野です。``GlassesControl/calibration()`` で読み取ったものを渡します。
     ///   - displayMode: メガネの画面の見せ方です。``GlassesDisplayMode/stereo`` では、左目の画像を左半分に、右目の画像を右半分に出します。
-    ///   - draw: 画像を描く処理です。前の処理が終わってから、次を呼びます。`async` の処理では、GPUが描き終わるまで待ってから戻ります。
+    ///   - panels: 空間か頭に固定して出す板です。先に並べたものほど、奥に出します。
+    ///   - draw: 3Dの物体の画像を描く処理です。前の処理が終わってから、次を呼びます。`async` の処理では、GPUが描き終わるまで待ってから戻ります。板だけを出すときは省きます。
     public init(
         tracker: HeadTracker, calibration: GlassesCalibration = .typical, displayMode: GlassesDisplayMode = .mono,
-        draw: @escaping @MainActor (GlassesSpaceFrame) async -> Void
+        panels: [GlassesPanel] = [], draw: (@MainActor (GlassesSpaceFrame) async -> Void)? = nil
     ) {
         content = SpaceContent(
-            calibration: calibration, displayMode: displayMode, pose: { tracker.pose(predicting: $0) }, draw: draw)
+            calibration: calibration, displayMode: displayMode, pose: { tracker.pose(predicting: $0) }, panels: panels,
+            draw: draw)
     }
 
     public var body: some View {
@@ -29,7 +31,7 @@ public struct GlassesSpaceView: View {
     }
 }
 
-/// 描いた画像を出す層を、SwiftUIの画面に置きます。
+/// 画像と板を出す層を、SwiftUIの画面に置きます。
 private struct SpaceSurface {
     let content: SpaceContent
 }
@@ -171,7 +173,7 @@ final class SpaceScreen {
 
     private func run(_ loop: SpaceLoop, on layer: CAMetalLayer, in parent: CALayer) {
         layer.device = loop.compositor.device
-        layer.pixelFormat = SpacePicturePool.pixelFormat
+        layer.pixelFormat = SpaceCompositor.screenFormat
         layer.isOpaque = true
         layer.backgroundColor = CGColor(gray: 0, alpha: 1)
         parent.addSublayer(layer)

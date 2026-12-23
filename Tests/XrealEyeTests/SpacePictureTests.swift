@@ -7,14 +7,14 @@ struct SpacePictureTests {
         let compositor = try SpaceCompositor.shared.get()
         let pool = SpacePicturePool(device: compositor.device)
         let layout = SpaceLayout(displayMode: .mono, calibration: .typical, width: 16, height: 9)
-        let screen = try TestTexture(width: 16, height: 9)
+        let screen = try TestTexture(width: 16, height: 9, pixelFormat: SpaceCompositor.screenFormat)
         let blocker = try #require(compositor.device.makeSharedEvent())
         var used: Set<ObjectIdentifier> = []
         // 出し終えた画像を持っているのは、GPUだけです。
         for _ in 0..<3 {
             let picture = try pool.picture(for: layout, pose: .front)
             used.insert(ObjectIdentifier(picture.textures[0]))
-            try compositor.compose(picture, for: .front, onto: screen.texture) {
+            try compositor.compose(picture, [], on: layout.screens, for: .front, onto: screen.texture) {
                 $0.encodeWaitForEvent(blocker, value: 1)
             }
         }

@@ -8,7 +8,7 @@ iPhoneの画面とは別の表示を、メガネの画面いっぱいに出し�
 | --- | --- |
 | 目的 | メガネに出す表示の作り方と、表示が閉じる条件を示します。 |
 | 読む人 | iPhoneで操作し、メガネに別の内容を出すアプリの開発者です。 |
-| 範囲 | 両目に同じ画像を出す表示です。左右の目に別の画像を出す方法は、<doc:DrawingInSpace> に記載します。 |
+| 範囲 | 画面に固定した、両目で同じ表示です。空間に置く動画や文字は <doc:ShowingPanels> に、左右の目に別の画像を出す方法は <doc:DrawingInSpace> に記載します。 |
 | 関連文書 | ``SwiftUICore/View/glassesScreen(isEnabled:content:)``、<doc:StatesAndLimits> |
 
 1SをiPhoneにつなぐと、メガネにはiPhoneの画面がそのまま映ります。SwiftUIのビューに ``SwiftUICore/View/glassesScreen(isEnabled:content:)`` を付けると、代わりに、アプリが決めた表示を出せます。外部の画面のための設定を、`Info.plist` やアプリのデリゲートに書く必要はありません。
