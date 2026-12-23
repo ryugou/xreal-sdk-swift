@@ -1,24 +1,25 @@
 # ``XrealEye``
 
-XREAL 1Sに取り付けたXREAL Eyeのカラー映像を、iOSアプリで受け取ります。
+XREAL 1Sから、取り付けたXREAL Eyeのカラー映像と、頭の向きを、iOSアプリで受け取ります。
 
 ## 概要
 
 | 項目 | 内容 |
 | --- | --- |
 | 目的 | できることと、各ページへの入口を示します。 |
-| 読む人 | iOSアプリでEyeの映像を使いたい開発者です。 |
+| 読む人 | iOSアプリで1SとEyeを使いたい開発者です。 |
 | 範囲 | 特徴と案内です。手順と制約は各ページに記載します。 |
 | 関連文書 | <doc:GettingStarted>、<doc:StatesAndLimits>、[ソースコード](https://github.com/ryugou/xreal-sdk-swift) |
 
-`XrealEye` は、USB-Cケーブルでつないだ1Sから、Eyeのカラー映像を受け取るSwiftのライブラリです。Unityは使いません。
+`XrealEye` は、USB-Cケーブルでつないだ1Sから、Eyeのカラー映像と頭の向きを受け取るSwiftのライブラリです。Unityは使いません。
 
 - 映像の開始と停止を求め、メガネが停止を受け付けたかどうかまで知らせます。
 - 映像が途切れると、理由を知らせて自動で接続し直します。
-- 受信中のコマを、撮影の日時の入った写真にします。
 - HEVCの映像を復号し、コマを `CVPixelBuffer` で渡します。
-- 受信中の映像を、音声や重ねた画像と一緒に動画へ録画できます。
 - 受信中の映像を表示する、SwiftUIの部品があります。
+- 受信中のコマを、撮影の日時の入った写真にします。
+- 受信中の映像を、音声や重ねた画像と一緒に動画へ録画できます。
+- 頭の向きを追い、いつでも正面を合わせ直せます。
 - 外部のパッケージに依存しません。
 
 アプリの状態に合わせた開始と停止は、利用側で行います。公式のSDKにある機能のうち、どれを使えるかは <doc:UnitySDKComparison> に示します。
@@ -53,9 +54,18 @@ XREAL 1Sに取り付けたXREAL Eyeのカラー映像を、iOSアプリで受け
 
 - ``EyePreview``
 
+### 頭の向き
+
+- <doc:TrackingHead>
+- ``HeadTracker``
+- ``HeadTrackingMode``
+- ``HeadTrackingPhase``
+- ``HeadPose``
+
 ### 途切れた理由
 
 - ``EyeInterruption``
+- ``GlassesInterruption``
 - ``EyeChannel``
 - ``EyeLink``
 - ``EyeConnectionFailure``

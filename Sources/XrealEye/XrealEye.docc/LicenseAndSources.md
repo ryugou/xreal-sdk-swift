@@ -23,9 +23,9 @@
 
 | 資料 | 参照した内容 | 資料のライセンス |
 | --- | --- | --- |
-| [Screen-XREAL-1S](https://github.com/nikryden/Screen-XREAL-1S/tree/dd7ffc93652355331c2b2dba28551de9d17f6363) | カラー映像の接続順、開始と停止、映像の配置、送ってはいけない要求 | MIT（Copyright © 2026 Niklas Rydén） |
-| [xreal-linux](https://github.com/kevindurb/xreal-linux/tree/241b0be3dc74900d0dc52ea06cf6b013c1a49087) | 2つの有線経路のアドレス、制御の要求と応答の形 | 表示がありません |
-| [XREAL SDKの公式文書](https://docs.xreal.com/) | カメラの取得の考え方、対応するメガネ、機能差 | XREAL社の文書です |
+| [Screen-XREAL-1S](https://github.com/nikryden/Screen-XREAL-1S/tree/dd7ffc93652355331c2b2dba28551de9d17f6363) | カラー映像の接続順、開始と停止、映像の配置、頭の動きの値の配置と符号、送ってはいけない要求 | MIT（Copyright © 2026 Niklas Rydén） |
+| [xreal-linux](https://github.com/kevindurb/xreal-linux/tree/241b0be3dc74900d0dc52ea06cf6b013c1a49087) | 2つの有線経路のアドレス、制御の要求と応答の形、頭の動きの値の符号と磁気の性質、メガネの表示の設定 | 表示がありません |
+| [XREAL SDKの公式文書](https://docs.xreal.com/) | カメラの取得と頭の動きの追い方の考え方、対応するメガネ、機能差 | XREAL社の文書です |
 
 Screen-XREAL-1Sは映像の配置の出典として[XREAL-1S_Eye-Capture-android](https://github.com/SyameimaruKoa/XREAL-1S_Eye-Capture-android)を、xreal-linuxは制御の形の出典として[one-xr](https://github.com/Skarian/one-xr)（MIT、Copyright © 2026 Neil Skaria）を挙げています。
 

@@ -6,6 +6,9 @@ SITE := $(DERIVED)/Build/Products/Debug-iphoneos/XrealEye.doccarchive
 SITE_ARCHIVE := .build/XrealEye-docs.tar.gz
 # make sim-test で使うシミュレータの名前です。
 SIMULATOR ?= iPhone 17
+# Appleが理由の申告を求めるAPIのうち、Swiftで使うものです。
+# https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api
+REASON_REQUIRED := systemUptime|mach_absolute_time|(creation|[A-Za-z]*[mM]odification)Date(Key)?|system(Free)?Size|volume[A-Za-z]*Capacity[A-Za-z]*|activeInputModes|UserDefaults|AppStorage|[fl]?stat|fstatat|f?statv?fs|f?getattrlist(at|bulk)?
 
 .PHONY: test sim-test check docs
 
@@ -17,8 +20,9 @@ test:
 sim-test:
 	$(XCODEBUILD) -destination 'platform=iOS Simulator,name=$(SIMULATOR)' test
 
-# iOS向けにビルドできることを、署名なしで確かめます。
+# 理由の申告が必要なAPIを使っていないことと、iOS向けにビルドできることを、署名なしで確かめます。
 check:
+	! grep -rnwE '$(REASON_REQUIRED)' Sources --include='*.swift'
 	$(XCODEBUILD) -destination 'generic/platform=iOS' build
 
 # 公開する文書のサイトを $(SITE) に作り、$(SITE_ARCHIVE) にまとめます。公開の手順は CONTRIBUTING.md に記載しています。

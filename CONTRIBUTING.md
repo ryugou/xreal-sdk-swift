@@ -5,7 +5,7 @@
 | 目的 | 変更、確認、公開の手順と、守る決まりを示します。 |
 | 読む人 | コードや文書を変更する人と、版を公開する管理者です。 |
 | 範囲 | 開発の手順です。使い方と通信の内容は[文書のサイト](https://ryugou.github.io/xreal-sdk-swift/)に記載します。 |
-| 関連文書 | [README.md](README.md)、[Eyeとの通信](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/protocol/) |
+| 関連文書 | [README.md](README.md)、[1Sとの通信](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/protocol/) |
 
 ## 進め方
 
@@ -19,7 +19,7 @@ Pull Requestを送る前に、次の4つを手元で実行し、使ったXcode�
 | --- | --- |
 | `make test` | 模擬メガネを使う試験を、macOSで実行します。 |
 | `make sim-test` | 同じ試験を、iOSシミュレータで実行します。端末は `make sim-test SIMULATOR='iPhone 17 Pro'` のように選べます。 |
-| `make check` | iOS向けにビルドできることを、署名なしで確かめます。 |
+| `make check` | 理由の申告が必要なAPIを使っていないことと、iOS向けにビルドできることを、署名なしで確かめます。 |
 | `make docs` | 公開する文書のサイトを作り、`.build/XrealEye-docs.tar.gz` にまとめます。文書に警告があると失敗します。 |
 
 Swift 6に対応するXcode（16以降）を使います。`xcode-select -p` がXcodeを指していないときは、`DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer make test` のように場所を指定します。
@@ -29,10 +29,11 @@ Swift 6に対応するXcode（16以降）を使います。`xcode-select -p` が
 ## 守ること
 
 - 第三者のコード、文章、画像、バイナリを取り込みません。XREAL SDK for Unityの内容も含みます。
-- 公開資料から通信の事実を使うときは、出典を「Eyeとの通信」と「ライセンスと出典」に加えます。
+- 公開資料から通信の事実を使うときは、出典を「1Sとの通信」と「ライセンスと出典」に加えます。
 - 新しい要求をメガネに送る変更や、設定を書き換える変更は、先にIssueで相談します。
 - 実機の記録を載せるときは、製造番号、撮影した映像、氏名などの個人を特定できる情報を除きます。
 - 外部のパッケージに依存しません。
+- Appleが[理由の申告を求めるAPI](https://developer.apple.com/documentation/bundleresources/describing-use-of-required-reason-api)を使いません。使うと、プライバシーマニフェストで申告しない限り、利用側のアプリをApp Storeに提出できなくなります。
 
 ## 文書を直す
 
