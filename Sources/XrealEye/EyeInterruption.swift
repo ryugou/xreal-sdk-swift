@@ -31,6 +31,24 @@ public enum EyeInterruption: Error, Equatable, Sendable {
     case stalledReconnecting(EyeVideoIssue?)
 }
 
+/// メガネとの接続が途切れた理由です。
+public enum GlassesInterruption: Error, Equatable, Sendable {
+    /// この機器の有線インターフェイスを調べられませんでした。値はOSのエラー番号です。
+    case interfaceLookupFailed(errno: Int32)
+    /// 1Sとつながる有線アドレスが見つかりません。ケーブルが外れているときなどに起きます。
+    case glassesNotFound
+    /// メガネとの接続に失敗しました。
+    case connectionFailed(EyeLink, EyeConnectionFailure)
+    /// メガネとの接続が切れました。OSがエラーを報告したときだけ値が入ります。
+    case disconnected(NWError?)
+    /// メガネへ要求を送れませんでした。
+    case sendFailed(NWError)
+    /// 接続していますが、読める値や応答が届きません。
+    case noData
+    /// 上限を超える長さのメッセージが届き、続きを読めなくなりました。
+    case messageTooLong(kind: UInt16, length: Int, limit: Int)
+}
+
 /// メガネとの2本の接続です。
 public enum EyeChannel: Sendable {
     /// 映像を受け取る接続です。

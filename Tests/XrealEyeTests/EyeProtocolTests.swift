@@ -71,8 +71,19 @@ struct EyeProtocolTests {
         #expect([UInt8](stop.encoded) == [0x27, 0x82, 0, 0, 0, 6, 0x80, 0, 0, 3, 0x1A, 0x00])
     }
 
-    @Test func 送れるコマンドは映像の開始と停止だけ() {
-        #expect(EyeCommand.allCases.map(\.rawValue) == [0x2781, 0x2782])
+    @Test(arguments: [
+        (.startStream, 0x2781, [0x1A, 0x00]), (.stopStream, 0x2782, [0x1A, 0x00]),
+        (.softwareVersion, 0x271D, [0x18, 0x00]), (.dspVersion, 0x272D, [0x18, 0x00]),
+        (.displayMode, 0x2821, [0x18, 0x00]),
+        (.setBrightness(0), 0x271C, [0x1A, 0x02, 0x08, 0x00]), (.setBrightness(9), 0x271C, [0x1A, 0x02, 0x08, 0x09]),
+        (.setDimming(.clear), 0x2727, [0x1A, 0x02, 0x08, 0x00]), (.setDimming(.medium), 0x2727, [0x1A, 0x02, 0x08, 0x01]),
+        (.setDimming(.dark), 0x2727, [0x1A, 0x02, 0x08, 0x02]),
+        (.setDisplayMode(.mono), 0x2822, [0x1A, 0x02, 0x08, 0x00]),
+        (.setDisplayMode(.stereo), 0x2822, [0x1A, 0x02, 0x08, 0x01]),
+    ] as [(EyeCommand, UInt16, [UInt8])])
+    func 要求は1Sで動くと記録された種類と形で送る(command: EyeCommand, kind: UInt16, body: [UInt8]) {
+        let request = EyeControlRequest(command: command, transaction: 0x8000_0002)
+        #expect(request.encoded == Self.message(kind, [0x80, 0, 0, 2] + body))
     }
 
     @Test func 取引番号は最上位ビットを立て0を使わずに巡回する() {
@@ -102,9 +113,18 @@ struct EyeProtocolTests {
         ReplyCase(
             name: "5バイトの状態は上限まで読む", body: [0x22, 0x06, 0x08, 0xFF, 0xFF, 0xFF, 0xFF, 0x0F],
             expected: .rejected(status: UInt32.max)),
+        ReplyCase(name: "数を読む", body: [0x22, 0x02, 0x10, 0x01], expected: .number(1)),
+        ReplyCase(name: "文字列を読む", body: [0x22, 0x05, 0x12, 0x03, 0x31, 0x2E, 0x30], expected: .text("1.0")),
+        ReplyCase(
+            name: "UTF-8でない文字列は読めない", body: [0x22, 0x04, 0x12, 0x02, 0xC3, 0x28],
+            expected: .malformed([0x22, 0x04, 0x12, 0x02, 0xC3, 0x28])),
+        ReplyCase(
+            name: "大きすぎる数は読めない", body: [0x22, 0x06, 0x10, 0x80, 0x80, 0x80, 0x80, 0x10],
+            expected: .malformed([0x22, 0x06, 0x10, 0x80, 0x80, 0x80, 0x80, 0x10])),
+        ReplyCase(name: "結果の後ろに余りがある", body: [0x22, 0x00, 0x08, 0x00], expected: .malformed([0x22, 0x00, 0x08, 0x00])),
         ReplyCase(name: "空の本体は読めない", body: [], expected: .malformed([])),
         ReplyCase(name: "長さが合わない", body: [0x22, 0x05, 0x08, 0x00], expected: .malformed([0x22, 0x05, 0x08, 0x00])),
-        ReplyCase(name: "状態の欄でない", body: [0x22, 0x02, 0x10, 0x00], expected: .malformed([0x22, 0x02, 0x10, 0x00])),
+        ReplyCase(name: "知らない欄は読めない", body: [0x22, 0x02, 0x18, 0x00], expected: .malformed([0x22, 0x02, 0x18, 0x00])),
         ReplyCase(name: "続きのビットで終わる", body: [0x22, 0x02, 0x08, 0x80], expected: .malformed([0x22, 0x02, 0x08, 0x80])),
         ReplyCase(name: "状態の後に余りがある", body: [0x22, 0x03, 0x08, 0x00, 0x00], expected: .malformed([0x22, 0x03, 0x08, 0x00, 0x00])),
         ReplyCase(name: "結果の欄でない", body: [0x0A, 0x00], expected: .malformed([0x0A, 0x00])),
@@ -139,6 +159,11 @@ struct EyeProtocolTests {
         #expect(other.outcome(for: request) == nil)
         // 取引番号に足りない短い通知（0x278Aなど）は、応答として扱いません。
         #expect(EyeControlReply(EyeMessage(kind: 0x278A, payload: Data([0x42, 0x48]))) == nil)
+    }
+
+    @Test(arguments: [0x272E, 0x278A, 0x2766, 0x2712, 0x273D] as [UInt16])
+    func 自発の通知は先頭が取引番号と同じ並びでも応答として読まない(kind: UInt16) {
+        #expect(EyeControlReply(EyeMessage(kind: kind, payload: Data([0, 0, 0, 0x10, 0x22, 0x00]))) == nil)
     }
 
     @Test func 取引番号は合うが種類の違う応答は想定外として返す() throws {

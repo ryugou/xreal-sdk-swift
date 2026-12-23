@@ -19,15 +19,17 @@
 
 ## 参照した資料
 
-通信の値と手順は、次の公開資料に記録された観測の事実だけを参照しました。資料のコード、文章、画像は取り込んでいません。
+次の公開資料を参照しました。通信の値と手順には、記録された観測の事実だけを使っています。資料のコード、文章、画像は取り込んでいません。
 
 | 資料 | 参照した内容 | 資料のライセンス |
 | --- | --- | --- |
-| [Screen-XREAL-1S](https://github.com/nikryden/Screen-XREAL-1S/tree/dd7ffc93652355331c2b2dba28551de9d17f6363) | カラー映像の接続順、開始と停止、映像の配置、頭の動きの値の配置と符号、送ってはいけない要求 | MIT（Copyright © 2026 Niklas Rydén） |
-| [xreal-linux](https://github.com/kevindurb/xreal-linux/tree/241b0be3dc74900d0dc52ea06cf6b013c1a49087) | 2つの有線経路のアドレス、制御の要求と応答の形、頭の動きの値の符号と磁気の性質、メガネの表示の設定 | 表示がありません |
+| [Screen-XREAL-1S](https://github.com/nikryden/Screen-XREAL-1S/tree/dd7ffc93652355331c2b2dba28551de9d17f6363) | カラー映像の接続順、開始と停止、映像の配置、頭の動きの値の配置と符号、メガネの版の読み取り、明るさと調光の変更、差した直後の応答、送ってはいけない要求 | MIT（Copyright © 2026 Niklas Rydén） |
+| [xreal-linux](https://github.com/kevindurb/xreal-linux/tree/241b0be3dc74900d0dc52ea06cf6b013c1a49087) | 2つの有線経路のアドレス、制御の要求と応答の形、頭の動きの値の符号と磁気の性質、メガネの表示の設定、画面の見せ方の読み取りと変更、メガネからの知らせの形 | 表示がありません |
+| [one-xr](https://github.com/Skarian/one-xr/tree/c7b000444cacc23090a71867e46cebc549205dd5) | 制御の要求と応答の形、要求の番号と値、ボタンの知らせの形と番号 | MIT（Copyright © 2026 Neil Skaria） |
 | [XREAL SDKの公式文書](https://docs.xreal.com/) | カメラの取得と頭の動きの追い方の考え方、対応するメガネ、機能差 | XREAL社の文書です |
+| [XREALのメガネの説明](https://tutorials.xreal.com/docs/glasses/one-series/) | ボタンの名前と動作、メガネのメニューの項目、自動の休止 | XREAL社の文書です |
 
-Screen-XREAL-1Sは映像の配置の出典として[XREAL-1S_Eye-Capture-android](https://github.com/SyameimaruKoa/XREAL-1S_Eye-Capture-android)を、xreal-linuxは制御の形の出典として[one-xr](https://github.com/Skarian/one-xr)（MIT、Copyright © 2026 Neil Skaria）を挙げています。
+Screen-XREAL-1Sは、映像の配置の出典として[XREAL-1S_Eye-Capture-android](https://github.com/SyameimaruKoa/XREAL-1S_Eye-Capture-android)を挙げています。
 
 ## 取り込んでいないもの
 

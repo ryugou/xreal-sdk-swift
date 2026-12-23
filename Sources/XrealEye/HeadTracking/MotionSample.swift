@@ -45,9 +45,3 @@ extension MotionSample {
         return SIMD3(values[0], -values[1], -values[2])
     }
 }
-
-private extension [UInt8] {
-    func littleEndian<Value: FixedWidthInteger>(_ type: Value.Type, at offset: Int) -> Value {
-        withUnsafeBytes { Value(littleEndian: $0.loadUnaligned(fromByteOffset: offset, as: type)) }
-    }
-}

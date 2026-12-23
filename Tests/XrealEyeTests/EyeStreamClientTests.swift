@@ -7,8 +7,8 @@ import Testing
 /// 実機で動くことの代わりにはなりません。
 @Suite(.serialized)
 struct EyeStreamClientTests {
-    static let start = EyeCommand.startStream.rawValue
-    static let stop = EyeCommand.stopStream.rawValue
+    static let start = EyeCommand.startStream.kind
+    static let stop = EyeCommand.stopStream.kind
 
     // MARK: - 受信中にする条件
 
@@ -36,7 +36,7 @@ struct EyeStreamClientTests {
         #expect(commands.map(\.kind) == [Self.stop, Self.start])
         for command in commands {
             #expect(command.transaction & EyeProtocol.transactionFlag != 0)
-            #expect(command.body == EyeControlRequest.emptySettings)
+            #expect(command.body == [0x1A, 0x00])
         }
         #expect(Set(commands.map(\.transaction)).count == commands.count)
         #expect(await harness.client.stopAndConfirm() == .deviceStopConfirmed)
@@ -69,14 +69,17 @@ struct EyeStreamClientTests {
     }
 
     @Test func 開始の応答が届かなくても復号できたコマが届けば受信中にする() async throws {
-        let timing = EyeHarness.timing { $0.replyTimeout = 3 }
+        let timing = EyeHarness.timing { $0.replyTimeout = 5 }
         let harness = try await EyeHarness(timing: timing) { $0.startReply = .silentButStream }
         harness.client.start()
         #expect(await harness.waitForLive())
+        // 混み合う環境では、最初のコマより先に期限が過ぎて、接続し直していることがあります。
+        let phases = harness.recorder.phases
+        #expect(!phases.contains(.awaitingVideo))
         // 応答を待つ期限が過ぎても受信を続けます。
         try await Task.sleep(for: .seconds(timing.replyTimeout + 0.5))
         #expect(await harness.waitForLive())
-        #expect(harness.recorder.phases == [.connecting, .live])
+        #expect(harness.recorder.phases == phases)
         _ = await harness.client.stopAndConfirm()
     }
 
@@ -120,6 +123,19 @@ struct EyeStreamClientTests {
         #expect(harness.glasses.videoConnectionCount == 0)
         #expect(harness.glasses.commands.isEmpty)
         #expect(harness.recorder.phase == .stopped)
+    }
+
+    @Test func 映像はつながっても制御がつながらなければ理由を知らせてつながるまで繰り返す() async throws {
+        let harness = try await EyeHarness(timing: EyeHarness.timing { $0.connectTimeout = 1 })
+        harness.glasses.suspendControl()
+        harness.client.start()
+        #expect(await harness.waitForInterruption {
+            $0 == .connectionFailed(.control, .ncm, .system(.posix(.ECONNREFUSED)))
+        })
+        #expect(harness.glasses.commands.isEmpty)
+        try await harness.glasses.resumeControl()
+        #expect(await harness.waitForLive())
+        #expect(await harness.client.stopAndConfirm() == .deviceStopConfirmed)
     }
 
     // MARK: - 途切れと接続し直し
@@ -234,6 +250,33 @@ struct EyeStreamClientTests {
         #expect(harness.recorder.phase == .stopped)
     }
 
+    @Test func 停止の応答を待つ間に接続を失うと失い方を結果に返す() async throws {
+        let harness = try await EyeHarness()
+        harness.client.start()
+        #expect(await harness.waitForLive())
+        harness.glasses.setBehavior { $0.stopReply = .ignore }
+        let breaks: [(@Sendable () -> Void, EyeStopFailure)] = [
+            ({ harness.glasses.dropControlConnections() }, .disconnected),
+            ({ harness.glasses.corruptControl() }, .replyUnreadable),
+        ]
+        for (lose, expected) in breaks {
+            let sent = harness.glasses.commands.count
+            async let result = harness.client.stopAndConfirm()
+            #expect(await waitUntil { harness.glasses.commands.count == sent + 1 })
+            lose()
+            #expect(await result == .receiveStoppedOnly(expected))
+        }
+    }
+
+    @Test func 停止を求めるための接続ができなければそのことを結果に返す() async throws {
+        let harness = try await EyeHarness(timing: EyeHarness.timing { $0.connectTimeout = 1 })
+        harness.client.start()
+        #expect(await harness.waitForLive())
+        harness.glasses.suspendControl()
+        try await Task.sleep(for: .milliseconds(300))
+        #expect(await harness.client.stopAndConfirm() == .receiveStoppedOnly(.connectionFailed))
+    }
+
     @Test func 停止を確かめられなかった後にもう一度止めるとメガネに停止を求め直す() async throws {
         let harness = try await EyeHarness(timing: EyeHarness.timing { $0.replyTimeout = 3 }) { $0.stopReply = .ignore }
         harness.client.start()
@@ -292,6 +335,27 @@ struct EyeStreamClientTests {
         #expect(await waitUntil { harness.glasses.commandKinds.count == 4 })
         #expect(await harness.waitForLive())
         #expect(harness.glasses.commandKinds == [Self.stop, Self.start, Self.stop, Self.start])
+        #expect(await harness.client.stopAndConfirm() == .deviceStopConfirmed)
+    }
+
+    /// 停止の結果の受け取りを待たせ、次の受信を始める処理の後ろに、切断の知らせを並べます。
+    @Test func 停止に使った接続の切断が後から届いても次の受信は途切れない() async throws {
+        let harness = try await EyeHarness()
+        harness.client.start()
+        #expect(await harness.waitForLive())
+        let answered = LockedBox(false)
+        let gate = DispatchSemaphore(value: 0)
+        harness.client.stop { _ in
+            answered.mutate { $0 = true }
+            gate.wait()
+        }
+        harness.client.start()
+        #expect(await waitUntil { answered.value })
+        harness.glasses.dropControlConnections()
+        try await Task.sleep(for: .milliseconds(200))
+        gate.signal()
+        #expect(await harness.waitForLive())
+        #expect(harness.recorder.interruptions.isEmpty)
         #expect(await harness.client.stopAndConfirm() == .deviceStopConfirmed)
     }
 

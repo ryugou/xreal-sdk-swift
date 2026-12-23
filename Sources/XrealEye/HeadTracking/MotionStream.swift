@@ -19,6 +19,7 @@ final class MotionStream: @unchecked Sendable {
     private let queue = DispatchQueue(label: "glasses.motion", qos: .userInteractive)
     private let clock = ContinuousClock()
     private let ticker: EyeTicker
+    private let retry: EyeRetry
 
     // 以下は `queue` の中だけで使います。古い接続からの通知は捨てます。
     private var wanted = false
@@ -27,8 +28,6 @@ final class MotionStream: @unchecked Sendable {
     private var isReady = false
     /// 接続が整うか、次の値が届くまでの期限です。
     private var deadline: ContinuousClock.Instant?
-    private var failures = 0
-    private var retryWork: DispatchWorkItem?
 
     /// - Parameter onEvent: 内部の直列キューから順に呼びます。
     init(endpoint: EyeEndpoint, timing: EyeStreamTiming, onEvent: @escaping @Sendable (Event) -> Void) {
@@ -36,6 +35,7 @@ final class MotionStream: @unchecked Sendable {
         self.timing = timing
         self.onEvent = onEvent
         ticker = EyeTicker(queue: queue, interval: timing.tick)
+        retry = EyeRetry(queue: queue, timing: timing)
     }
 
     deinit {
@@ -46,7 +46,6 @@ final class MotionStream: @unchecked Sendable {
         queue.async { [self] in
             guard !wanted else { return }
             wanted = true
-            failures = 0
             onEvent(.started)
             ticker.run(true) { [weak self] in self?.tick() }
             connect()
@@ -57,8 +56,7 @@ final class MotionStream: @unchecked Sendable {
         queue.async { [self] in
             guard wanted else { return }
             wanted = false
-            retryWork?.cancel()
-            retryWork = nil
+            retry.cancel()
             close()
             ticker.run(false) {}
             onEvent(.stopped)
@@ -70,7 +68,7 @@ final class MotionStream: @unchecked Sendable {
     private func connect() {
         let selected: EyeRoute
         do {
-            selected = try EyeRoute(endpoint: endpoint, afterFailures: failures)
+            selected = try EyeRoute(endpoint: endpoint, afterFailures: retry.failures)
         } catch {
             fail(error)
             return
@@ -114,7 +112,7 @@ final class MotionStream: @unchecked Sendable {
 
     private func received(_ samples: [MotionSample]) {
         guard !samples.isEmpty else { return }
-        failures = 0
+        retry.succeeded()
         deadline = clock.now + .seconds(timing.stallTimeout)
         onEvent(.samples(samples))
     }
@@ -130,15 +128,8 @@ final class MotionStream: @unchecked Sendable {
     private func fail(_ reason: GlassesInterruption) {
         guard wanted else { return }
         close()
-        failures += 1
         onEvent(.interrupted(reason))
-        let work = DispatchWorkItem { [weak self] in
-            guard let self, self.wanted else { return }
-            self.retryWork = nil
-            self.connect()
-        }
-        retryWork = work
-        queue.asyncAfter(deadline: .now() + timing.retryDelay(afterFailures: failures), execute: work)
+        retry.schedule { [weak self] in self?.connect() }
     }
 
     private func close() {
