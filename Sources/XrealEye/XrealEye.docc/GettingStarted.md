@@ -138,7 +138,7 @@ let client = EyeStreamClient { event in
 
 | 理由 | 確かめること |
 | --- | --- |
-| ``EyeInterruption/glassesNotFound`` | USB-Cケーブルを挿し直します。1Sとつないでいないシミュレータでも、この理由になります。 |
+| ``EyeInterruption/glassesNotFound`` | USB-Cケーブルを挿し直します。メガネの設定画面の「Developer」で「[TCP/IP](https://tutorials.xreal.com/docs/glasses/one-series/osd/tcp-ip)」を切っているときは、入れ直します。1Sとつないでいないシミュレータでも、この理由になります。 |
 | ``EyeConnectionFailure/localNetworkDenied`` | iPhoneの「設定」→「プライバシーとセキュリティ」→「ローカルネットワーク」で、アプリを許可します。 |
 | ``EyeInterruption/connectionFailed(_:_:_:)`` | USB-Cケーブルを挿し直します。1Sと通信するほかのアプリがあれば終了します。 |
 | ``EyeInterruption/noVideo(_:)`` | USB-Cケーブルを挿し直します。開始を受け付けても映像が届かず、挿し直しで戻った例が[公開資料](https://github.com/nikryden/Screen-XREAL-1S/blob/dd7ffc93652355331c2b2dba28551de9d17f6363/docs/findings/xreal-eye-camera.md#colour-rgb-camera)にあります。 |

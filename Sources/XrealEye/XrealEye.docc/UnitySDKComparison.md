@@ -49,7 +49,7 @@
 | [ハンドトラッキング](https://docs.xreal.com/Input%20and%20Interactions/Hand%20Tracking) | 両手の[26か所の関節](https://docs.xreal.com/Release%20Note/XREAL%20SDK%203.0.0)を追跡し、手で操作します。 | 使えません。 |
 | [スマートフォンのコントローラー](https://docs.xreal.com/Input%20and%20Interactions/Controller) | スマートフォンを3DoFのコントローラーとして使い、画面の操作部品も変更します。 | 使えません。 |
 | [視線の入力](https://docs.xreal.com/Input%20and%20Interactions/Gaze) | 視線の先にある画面の部品や物体を選びます。 | 使えます。頭の正面にあるものを見続けると、``GazeSelector`` が選ばれたものを返します。 |
-| [状態の通知](https://docs.xreal.com/Input%20and%20Interactions/Notification%20popup) | 電池の残量、温度、追跡の状態、システムのエラーを表示します。 | 使えません。 |
+| [状態の通知](https://docs.xreal.com/Input%20and%20Interactions/Notification%20popup) | 電池の残量、温度、追跡の状態、システムのエラーを表示します。 | 使えます。``GlassesNoticeList`` で、接続の途切れと、iPhoneの電池と温度の問題を画面に出します（<doc:ShowingNotices>）。文言は利用側で用意します。 |
 | [MRTK3との連携](https://docs.xreal.com/MRTK3_Integration) | Mixed Reality Toolkit 3の操作部品を使います。 | 使えません。 |
 
 ### 表示
