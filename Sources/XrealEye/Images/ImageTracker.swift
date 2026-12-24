@@ -32,14 +32,10 @@ public struct ImageTrackingResult: Equatable, Sendable {
 /// コマが届くたびに ``update(_:for:)`` に渡すと、画像の場所と向きを知らせます。止まっている画像も、動いている画像も追えます。同時に追うのは1枚です。何枚か写っているときは、よく合う1枚を選びます。
 public final class ImageTracker: @unchecked Sendable {
     private let onUpdate: @Sendable (ImageTrackingResult) -> Void
-    private let queue = DispatchQueue(label: "eye.image", qos: .userInitiated)
-    private let lock = NSLock()
-    /// コマを調べている間かどうかです。`lock` で守ります。
-    private var isBusy = false
-    // 以下は `queue` の中だけで使います。
+    private let worker = FrameWorker(label: "eye.image")
+    // 以下は `worker` の処理の中だけで使います。
     private var finder: ImageFinder
     private var latest = ImageTrackingResult(image: nil, failure: nil)
-    private var loss: DispatchWorkItem?
 
     /// - Parameters:
     ///   - images: 見つける画像です。空なら、何も見つけません。
@@ -60,13 +56,7 @@ public final class ImageTracker: @unchecked Sendable {
     ///   - frame: 受け取ったコマです。
     ///   - pose: コマを撮影したときの頭の姿勢です。``HeadTracker/pose(for:)`` で求めます。省くと、正面を向いていたものとします。
     public func update(_ frame: EyeFrame, for pose: HeadPose = .front) {
-        let starts = lock.withLock {
-            defer { isBusy = true }
-            return !isBusy
-        }
-        guard starts else { return }
-        queue.async { [self] in
-            defer { lock.withLock { isBusy = false } }
+        worker.perform { [self] in
             // 調べられなかったコマは、画像が写っていないものとして進め、理由を知らせます。
             var (found, failure): (TrackedImage?, NSError?) = (nil, nil)
             do {
@@ -75,7 +65,10 @@ public final class ImageTracker: @unchecked Sendable {
                 failure = error as NSError
             }
             if let found {
-                expectNextUpdate()
+                // 次に見つけるまでに時間がたちすぎたら、見失ったことを知らせます。コマが届かなくなったときも同じです。
+                worker.expectNext(within: ImageFinder.patience) { [weak self] in
+                    if let self { tell(ImageTrackingResult(image: nil, failure: latest.failure)) }
+                }
                 tell(ImageTrackingResult(image: found, failure: nil))
             } else if failure != latest.failure {
                 tell(ImageTrackingResult(image: latest.image, failure: failure))
@@ -83,17 +76,7 @@ public final class ImageTracker: @unchecked Sendable {
         }
     }
 
-    /// 次に見つけるまでに時間がたちすぎたら、見失ったことを知らせます。コマが届かなくなったときも同じです。
-    private func expectNextUpdate() {
-        loss?.cancel()
-        let loss = DispatchWorkItem { [weak self] in
-            if let self { tell(ImageTrackingResult(image: nil, failure: latest.failure)) }
-        }
-        self.loss = loss
-        queue.asyncAfter(deadline: .now() + ImageFinder.patience, execute: loss)
-    }
-
-    /// `queue` の中で呼びます。
+    /// `worker` の処理の中で呼びます。
     private func tell(_ result: ImageTrackingResult) {
         latest = result
         onUpdate(result)

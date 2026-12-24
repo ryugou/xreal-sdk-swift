@@ -8,7 +8,7 @@ iPhoneを向けた先に印を出し、メガネに出した板のボタンや�
 | --- | --- |
 | 目的 | iPhoneをコントローラーとして使う手順を示します。 |
 | 読む人 | メガネに出したものを操作させるアプリの開発者です。 |
-| 範囲 | 指す方向の求め方と、選ぶ処理です。板の作り方は <doc:ShowingPanels> に、3Dの物体の描き方は <doc:DrawingInSpace> に、見続けて選ぶ方法は <doc:SelectingByGaze> に記載します。 |
+| 範囲 | 指す方向の求め方と、選ぶ処理です。板の作り方は <doc:ShowingPanels> に、3Dの物体の描き方は <doc:DrawingInSpace> に、見続けて選ぶ方法は <doc:SelectingByGaze> に、手で指す方法は <doc:TrackingHands> に記載します。 |
 | 関連文書 | ``PhoneTracker``、``GlassesPointer``、<doc:ShowingPanels>、<doc:DrawingInSpace>、<doc:TrackingHead> |
 
 利用者は、iPhoneをリモコンのように持ちます。上の端が向いている方に、白い丸の印が出ます。

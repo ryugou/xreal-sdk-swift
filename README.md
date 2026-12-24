@@ -28,6 +28,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 - 描く時間と、画面の更新に間に合わなかった回数を計測できます。
 - 登録した画像を映像から見つけ、その場所と向きに合わせて、板や3Dの物体を重ねられます。
 - iPhoneを向けた先に印を出し、板のボタンや3Dの物体を選べます。
+- 手の関節の場所と、つまむ動きを映像から求め、手で板のボタンを押したり、板を動かしたりできます。
 - メガネの版を読み取り、明るさなどを変え、ボタンや温度の知らせを受け取ります。
 - 途切れたことや、iPhoneの電池と温度の問題を画面に出す、SwiftUIの部品があります。
 
@@ -58,6 +59,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 | [動画や文字を空間に置く](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/showingpanels/) | 動画、カメラの映像、SwiftUIの表示、Webページを映す板の作り方と置き方 |
 | [画像を見つけて重ねる](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/trackingimages/) | 画像の選び方と登録、板や3Dの物体の重ね方、見つけられる距離 |
 | [iPhoneで指して選ぶ](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/pointingwithphone/) | 印の出し方、板のボタンの押し方、正面の合わせ直し、3Dの物体の選び方 |
+| [手で操作する](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/trackinghands/) | 手で指して、つまんで押す方法、板の動かし方、関節の場所の使い方、見つけやすい手の見せ方 |
 | [メガネを操作する](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/controllingglasses/) | 情報の読み取り、明るさなどの変更、2Dと3Dの切り替え、ボタンなどの知らせ |
 | [問題を利用者に知らせる](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/showingnotices/) | 途切れ、電池、温度の知らせの表示と、表示する条件 |
 | [状態・停止と制約](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/statesandlimits/) | 状態の変化、再接続、停止の結果、制約、確認の状況 |
