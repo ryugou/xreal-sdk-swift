@@ -72,7 +72,7 @@ final class SpaceCompositor: @unchecked Sendable {
         with encoder: any MTLRenderCommandEncoder
     ) {
         let view = screen.transform(for: panel.placement.isFixedToHead ? .front : pose).inverse
-        let area = panel.area(for: eye)
+        let area = panel.placement.area(for: eye)
         let projection = screen.projection(from: Self.depths.near, to: Self.depths.far)
         var shape = PanelShape(transform: projection * view * panel.transform, origin: area.origin, size: area.size)
         encoder.setRenderPipelineState(panelPipeline)
