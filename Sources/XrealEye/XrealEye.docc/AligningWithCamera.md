@@ -8,7 +8,7 @@
 | --- | --- |
 | 目的 | 重ねる位置の求め方と、ずれを小さくする方法を示します。 |
 | 読む人 | 現実のものに表示を合わせるアプリの開発者です。 |
-| 範囲 | 位置の計算と描き方です。頭が動いた距離は扱いません。メガネの画面に出す方法は、<doc:ShowingOnGlasses> と <doc:DrawingInSpace> に記載します。 |
+| 範囲 | 位置の計算と描き方です。頭が動いた距離は扱いません。登録した画像を見つけて重ねる方法は <doc:TrackingImages> に、メガネの画面に出す方法は <doc:ShowingOnGlasses> と <doc:DrawingInSpace> に記載します。 |
 | 関連文書 | ``GlassesCalibration``、``GlassesViewpoint``、<doc:TrackingHead>、<doc:RecordingVideo>、<doc:ControllingGlasses> |
 
 カメラと左右の目は、位置も向きも視野も違います。1Sには、その値をメガネごとに工場で測ったもの（校正値）が入っています。``GlassesControl/calibration()`` で読み取ると、カメラと目の ``GlassesViewpoint`` が得られ、次のことができます。

@@ -4,6 +4,8 @@ import simd
 ///
 /// 画像の中の位置は、左上を(0, 0)、右下を(1, 1)とします。方向は、前へ1進む間に、右と下へ進む長さで表します。
 struct LensModel: Equatable, Sendable {
+    /// 画像の四隅の位置です。
+    static let corners: [SIMD2<Double>] = [[0, 0], [1, 0], [0, 1], [1, 1]]
     /// ゆがみをもとに戻すときに、近づけることを繰り返す回数です。
     private static let refinements = 20
     /// 位置に直して戻した方向が、もとと同じとみなす差の上限です。
@@ -39,10 +41,11 @@ struct LensModel: Equatable, Sendable {
 
     /// 画像の四隅まで、位置と方向を行き来できるかどうかです。壊れた係数を見分けるために使います。
     var isReversible: Bool {
-        [[0, 0], [1, 0], [0, 1], [1, 1]].allSatisfy { simd_distance(projected(direction(at: $0)), $0) < Self.pointTolerance }
+        Self.corners.allSatisfy { simd_distance(projected(direction(at: $0)), $0) < Self.pointTolerance }
     }
 
-    private func projected(_ direction: SIMD2<Double>) -> SIMD2<Double> {
+    /// この方向が写る位置です。画像の外でも求めます。画像から遠く離れた方向では、正しくありません。
+    func projected(_ direction: SIMD2<Double>) -> SIMD2<Double> {
         center + focalLength * (direction * scale(direction) + shift(direction))
     }
 
