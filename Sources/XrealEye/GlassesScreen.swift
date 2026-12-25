@@ -21,6 +21,8 @@ extension View {
     }
 }
 
+private let log = EventLog("glassesScreen")
+
 /// iPhoneの画面に置く、大きさのない部品です。見えている間、メガネの画面に窓を出します。
 private struct GlassesScreenAnchor<Content: View>: UIViewControllerRepresentable {
     let content: Content?
@@ -123,12 +125,16 @@ final class GlassesScreenController<Content: View>: UIViewController {
         window.rootViewController = host
         window.isHidden = false
         self.window = window
+        let size = scene.screen.nativeBounds.size
+        log.notice("screen opened", ["width": Int(size.width), "height": Int(size.height)])
     }
 
     private func close() {
-        window?.rootViewController = nil
-        window?.isHidden = true
-        window = nil
+        guard let window else { return }
+        window.rootViewController = nil
+        window.isHidden = true
+        self.window = nil
+        log.notice("screen closed")
     }
 
     /// iOS 27以降で、外部の画面を渡してもらうかどうかを伝えます。

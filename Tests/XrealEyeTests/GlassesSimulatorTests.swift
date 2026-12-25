@@ -113,8 +113,17 @@ struct GlassesSimulatorTests {
         #expect(try simulator.endpoint() == nil)
     }
 
-    @Test func 待ち受けの失敗から立ち直り待ち受け直せなければログに出す() async throws {
+    @Test func 始まりと終わりを一度ずつログに出す() async throws {
         let log = PackageLog("GlassesSimulator")
+        for _ in 0..<2 { try simulator.start() }
+        for _ in 0..<2 { simulator.stop() }
+        let expected = [LoggedEvent(.notice, "started"), LoggedEvent(.notice, "stopped")]
+        #expect(try await log.events(including: expected) == expected)
+    }
+
+    @Test func 待ち受けの失敗から立ち直り失敗の理由をログに出す() async throws {
+        let log = PackageLog("GlassesSimulator")
+        #expect(throws: GlassesSimulatorError.self) { try GlassesSimulator(makeCamera: { throw MetalUnavailable() }).start() }
         let isBroken = LockedBox(true)
         let simulator = GlassesSimulator(listen: LoopbackService.listen(failingWhile: isBroken))
         #expect(throws: GlassesSimulatorError.self) { try simulator.start() }
@@ -129,7 +138,13 @@ struct GlassesSimulatorTests {
         simulator.listenAgain()
         #expect(try simulator.endpoint() == endpoint)
         simulator.stop()
-        let expected = Array(repeating: LoggedEvent(.error, "failed to listen again: Network.NWError 48"), count: 3)
+        let (started, stopped) = (LoggedEvent(.notice, "started"), LoggedEvent(.notice, "stopped"))
+        let again = LoggedEvent(.error, "failed to listen again: Network.NWError 48")
+        let expected = [
+            LoggedEvent(.error, "failed to prepare drawing: MetalUnavailable()"), stopped,
+            LoggedEvent(.error, "failed to listen: Network.NWError 48"), stopped,
+            started, stopped, started, again, again, again, stopped,
+        ]
         #expect(try await log.events(including: expected) == expected)
     }
 

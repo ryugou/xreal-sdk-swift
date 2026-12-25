@@ -383,6 +383,37 @@ struct EyeStreamClientTests {
         #expect(harness.recorder.phase == .stopped)
     }
 
+    // MARK: - ログ
+
+    @Test func つながり方と経路と停止の結果と制御の接続だけが切れたことをログに出す() async throws {
+        let log = PackageLog("EyeStreamClient")
+        let harness = try await EyeHarness {
+            $0.startReply = .reject(status: 77)
+            $0.stopReply = .reject(status: 78)
+        }
+        harness.client.start()
+        #expect(await harness.waitForInterruption { $0 == .startRejected(status: 77) })
+        harness.glasses.setBehavior { $0.startReply = .accept }
+        #expect(await harness.waitForLive())
+        harness.glasses.dropControlConnections()
+        #expect(await harness.waitForLive(frames: 10))
+        #expect(await harness.client.stopAndConfirm() == .receiveStoppedOnly(.rejected(status: 78)))
+        harness.glasses.setBehavior { $0.stopReply = .accept }
+        #expect(await harness.client.stopAndConfirm() == .deviceStopConfirmed)
+        let expected = [
+            LoggedEvent(.notice, "phase changed phase=connecting"),
+            LoggedEvent(.notice, "connecting link=ncm failures=0"),
+            LoggedEvent(.error, "failed to receive video: startRejected(status: 77)"),
+            LoggedEvent(.notice, "connecting link=ncm failures=1"),
+            LoggedEvent(.notice, "phase changed phase=live"),
+            LoggedEvent(.error, "failed to keep control connection: disconnected(EyeChannel.control, nil)"),
+            LoggedEvent(.notice, "phase changed phase=stopped"),
+            LoggedEvent(.error, "failed to stop glasses: rejected(status: 78)"),
+            LoggedEvent(.notice, "stopped result=deviceStopConfirmed"),
+        ]
+        try await log.expect(expected)
+    }
+
     // MARK: - 復号の世代と待ち時間
 
     struct Seen: Equatable, Sendable {

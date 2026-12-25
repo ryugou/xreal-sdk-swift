@@ -32,6 +32,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 - メガネの版を読み取り、明るさなどを変え、ボタンや温度の知らせを受け取ります。
 - 途切れたことや、iPhoneの電池と温度の問題を画面に出す、SwiftUIの部品があります。
 - 模擬のメガネをアプリの中で動かし、1SとEyeがなくても、アプリの動きを試せます。
+- アプリのログを、起動するたびに新しいファイルに残し、メガネをつないで使っていたときの問題を、後から調べられます。
 
 外部のパッケージには依存しません。公式のSDKにある機能のうち、どれを使えるかは[Unity版SDKとの機能差](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/unitysdkcomparison/)に示します。
 
@@ -64,6 +65,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 | [手で操作する](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/trackinghands/) | 手で指して、つまんで押す方法、板の動かし方、関節の場所の使い方、見つけやすい手の見せ方 |
 | [メガネを操作する](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/controllingglasses/) | 情報の読み取り、明るさなどの変更、2Dと3Dの切り替え、ボタンなどの知らせ |
 | [問題を利用者に知らせる](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/showingnotices/) | 途切れ、電池、温度の知らせの表示と、表示する条件 |
+| [ログをファイルに残す](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/savinglogs/) | ログの残し方、ファイルの渡し方、このパッケージが出すログ、残らないもの |
 | [状態・停止と制約](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/statesandlimits/) | 状態の変化、再接続、停止の結果、制約、確認の状況 |
 | [公開API](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/) | 型とメソッドの説明 |
 | [Unity版SDKとの機能差](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/unitysdkcomparison/) | 公式のSDKの機能ごとの、使えるかどうか |

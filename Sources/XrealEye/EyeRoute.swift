@@ -54,8 +54,8 @@ extension EyeConnectionFailure {
 struct EyeRoute {
     /// 接続先です。模擬のメガネが動いていれば、1Sの代わりにそちらになります。
     let endpoint: EyeEndpoint
+    let link: EyeLink
     private let host: NWEndpoint.Host
-    private let link: EyeLink
 
     init(endpoint wanted: EyeEndpoint, afterFailures failures: Int) throws(GlassesInterruption) {
         endpoint = wanted == .glasses ? try GlassesSimulator.shared.endpoint() ?? wanted : wanted

@@ -230,4 +230,19 @@ struct HeadTrackerTests {
         }
         #expect(broken.value == 0)
     }
+
+    @Test func つながり方と経路と途切れた理由をログに出す() async throws {
+        let log = PackageLog("HeadTracker")
+        let harness = try await Harness()
+        await harness.startTracking()
+        harness.sensor.sendCorruptHeader()
+        #expect(await waitUntil { !harness.interruptions.isEmpty && harness.phase == .tracking })
+        harness.tracker.stop()
+        let expected = [
+            LoggedEvent(.notice, "connecting link=ncm failures=0"),
+            LoggedEvent(.notice, "phase changed phase=tracking"),
+            LoggedEvent(.error, "failed to track head: messageTooLong(kind: 10294, length: 4294967280, limit: 65536)"),
+        ]
+        try await log.expect(expected)
+    }
 }

@@ -9,6 +9,7 @@ import QuartzCore
 public final class HeadTracker: @unchecked Sendable {
     /// これより先の向きは求めません。単位は秒です。回り続けると仮定するため、長いほど外れやすくなります。
     static let longestPrediction = 0.1
+    static let log = EventLog("HeadTracker")
 
     private let state: HeadTrackingState
     private let stream: MotionStream
@@ -29,7 +30,9 @@ public final class HeadTracker: @unchecked Sendable {
         let state = HeadTrackingState(mode: mode)
         self.state = state
         stream = MotionStream(endpoint: endpoint, timing: timing) { event in
-            if let phase = state.receive(event) { onPhase(phase) }
+            guard let phase = state.receive(event) else { return }
+            Self.log.changed(to: phase, failing: "track head")
+            onPhase(phase)
         }
     }
 
