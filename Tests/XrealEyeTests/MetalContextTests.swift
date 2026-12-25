@@ -46,6 +46,20 @@ struct MetalContextTests {
         #expect(throws: MetalUnavailable.self) { try context.startDrawing(onto: target.texture) }
     }
 
+    @Test func GPUが失敗すれば理由を投げる() async throws {
+        let queue = try MetalContext(source: Self.source).queue
+        let blocker = try #require(queue.device.makeSharedEvent())
+        let failure = LockedBox<NSError?>(nil)
+        await repeatConcurrently(1) { _ in
+            let commands = queue.makeCommandBuffer()!
+            // 合図が来ないまま待たせると、OSが約5秒で打ち切ります。
+            commands.encodeWaitForEvent(blocker, value: 1)
+            do { try commands.finish() } catch { failure.mutate { $0 = error as NSError } }
+        }
+        #expect(failure.value?.domain == MTLCommandBufferErrorDomain)
+        #expect(failure.value?.code == Int(MTLCommandBufferError.timeout.rawValue))
+    }
+
     @Test func テクスチャにできない大きさなら異常終了せずに理由を投げる() throws {
         let device = try #require(MTLCreateSystemDefaultDevice())
         let longest = device.longestTextureSide

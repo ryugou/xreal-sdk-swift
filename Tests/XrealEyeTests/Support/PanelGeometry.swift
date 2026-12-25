@@ -44,12 +44,14 @@ struct PanelGeometry: Sendable {
         return isOutside ? .nothing : .edge
     }
 
-    /// 視線が板の面に当たる位置です。板の外なら範囲の外の値、面が後ろにあれば `nil` です。
     private func place(at point: SIMD2<Double>, through eye: GlassesViewpoint, for pose: HeadPose) -> SIMD2<Float>? {
         let head = (isFixedToHead ? HeadPose.front : pose).orientation
         let seen = (point - eye.lens.center) / eye.lens.focalLength
-        let ray = (head * eye.orientation).act([Float(seen.x), Float(-seen.y), -1])
-        let origin = head.act(eye.position)
+        return place(along: (head * eye.orientation).act([Float(seen.x), Float(-seen.y), -1]), from: head.act(eye.position))
+    }
+
+    /// 視線が板の面に当たる位置です。板の外なら範囲の外の値、面が後ろにあれば `nil` です。
+    func place(along ray: SIMD3<Float>, from origin: SIMD3<Float>) -> SIMD2<Float>? {
         let front = orientation.act([0, 0, 1])
         let distance = simd_dot(position - origin, front) / simd_dot(ray, front)
         guard distance > 0 else { return nil }

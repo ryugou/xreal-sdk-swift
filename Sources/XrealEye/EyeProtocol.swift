@@ -7,15 +7,17 @@ enum EyeProtocol {
     /// 1S側の固定アドレスです。この機器は、それぞれと同じ範囲のアドレスを受け取ります。
     static let ncmHost = "169.254.2.1"
     static let ecmHost = "169.254.1.1"
-    /// この機器自身です。試験用の模擬メガネだけが使います。
+    /// この機器自身です。模擬のメガネだけが使います。
     static let loopbackHost = "127.0.0.1"
     static let videoPort: UInt16 = 52995
     static let motionPort: UInt16 = 52998
     static let controlPort: UInt16 = 52999
     /// 映像メッセージの種類です。
     static let videoKind: UInt16 = 0x2785
-    /// 頭の動きのメッセージの種類です。1Sでの観測は0x2836だけですが、公開資料は0x2736も同じ形として扱っています。
-    static let motionKinds: Set<UInt16> = [0x2836, 0x2736]
+    /// 1Sが送る、頭の動きのメッセージの種類です。
+    static let motionKind: UInt16 = 0x2836
+    /// 頭の動きとして読むメッセージの種類です。1Sでの観測は0x2836だけですが、公開資料は0x2736も同じ形として扱っています。
+    static let motionKinds: Set<UInt16> = [motionKind, 0x2736]
     /// ボタンを押したか離したことを知らせるメッセージの種類です。
     static let buttonKind: UInt16 = 0x272E
     /// 温度を知らせるメッセージの種類です。
@@ -48,7 +50,7 @@ enum EyeEndpointError: Error, Equatable {
     case invalidPort
 }
 
-/// 接続先です。1S（USBのリンクローカル固定アドレス）か、試験用のこの機器自身に限ります。
+/// 接続先です。1S（USBのリンクローカル固定アドレス）か、模擬のメガネが待ち受けるこの機器自身に限ります。
 struct EyeEndpoint: Equatable, Sendable {
     let host: String
     let videoPort: UInt16
@@ -58,6 +60,12 @@ struct EyeEndpoint: Equatable, Sendable {
     static let glasses = EyeEndpoint(
         checkedHost: EyeProtocol.ncmHost, videoPort: EyeProtocol.videoPort, controlPort: EyeProtocol.controlPort,
         motionPort: EyeProtocol.motionPort)
+
+    /// 模擬のメガネが待ち受けている、この機器自身です。
+    static func simulator(videoPort: UInt16, controlPort: UInt16, motionPort: UInt16) -> EyeEndpoint {
+        EyeEndpoint(
+            checkedHost: EyeProtocol.loopbackHost, videoPort: videoPort, controlPort: controlPort, motionPort: motionPort)
+    }
 
     /// 関係のない機器やネットワークを探らないよう、1Sとこの機器自身以外の相手を拒みます。
     init(host: String, videoPort: UInt16 = EyeProtocol.videoPort, controlPort: UInt16 = EyeProtocol.controlPort,
@@ -135,12 +143,7 @@ struct EyeControlRequest: Equatable, Sendable {
     let command: EyeCommand
     let transaction: UInt32
 
-    var encoded: Data {
-        var payload = Data()
-        payload.appendBigEndian(transaction)
-        payload.append(contentsOf: command.body)
-        return EyeMessage(kind: command.kind, payload: payload).encoded
-    }
+    var encoded: Data { EyeMessage(kind: command.kind, transaction: transaction, body: command.body).encoded }
 }
 
 /// 要求ごとに変わる取引番号です。最上位ビットを立て、残りの部分に0は使いません。
@@ -163,7 +166,7 @@ struct EyeMessage: Equatable, Sendable {
     let kind: UInt16
     let payload: Data
 
-    /// 送る形（見出しと本体）です。試験用の模擬メガネも同じ形で送ります。
+    /// 送る形（見出しと本体）です。模擬のメガネも同じ形で送ります。
     var encoded: Data {
         var data = Data()
         data.reserveCapacity(EyeProtocol.headerLength + payload.count)
@@ -171,6 +174,23 @@ struct EyeMessage: Equatable, Sendable {
         data.appendBigEndian(UInt32(payload.count))
         data.append(payload)
         return data
+    }
+}
+
+/// 制御のメッセージの本体は、取引番号で始まり、中身が続きます。
+extension EyeMessage {
+    init(kind: UInt16, transaction: UInt32, body: [UInt8]) {
+        var payload = Data()
+        payload.appendBigEndian(transaction)
+        payload.append(contentsOf: body)
+        self.init(kind: kind, payload: payload)
+    }
+
+    /// 取引番号と、それに続く中身です。取引番号に足りない短いメッセージでは `nil` です。
+    var control: (transaction: UInt32, body: [UInt8])? {
+        let bytes = [UInt8](payload)
+        guard bytes.count >= EyeProtocol.transactionLength else { return nil }
+        return (EyeMessageFramer.bigEndianUInt32(bytes, at: 0), Array(bytes[EyeProtocol.transactionLength...]))
     }
 }
 
@@ -240,7 +260,7 @@ enum EyeControlOutcome: Equatable, Sendable {
 /// 制御の応答です。本体の先頭4バイトが要求の取引番号で、続きが結果です。
 struct EyeControlReply: Equatable, Sendable {
     /// 結果を包む欄の番号と、その中の欄の番号です。
-    private enum Field {
+    enum Field {
         static let result: UInt64 = 4
         /// 0は受け付けを表します。
         static let status: UInt64 = 1
@@ -253,13 +273,9 @@ struct EyeControlReply: Equatable, Sendable {
 
     /// メガネが自分から送る知らせと、取引番号に足りない短いメッセージには `nil` を返します。
     init?(_ message: EyeMessage) {
-        let bytes = [UInt8](message.payload)
-        guard !EyeProtocol.notificationKinds.contains(message.kind), bytes.count >= EyeProtocol.transactionLength else {
-            return nil
-        }
+        guard !EyeProtocol.notificationKinds.contains(message.kind), let content = message.control else { return nil }
         kind = message.kind
-        transaction = EyeMessageFramer.bigEndianUInt32(bytes, at: 0)
-        body = Array(bytes[EyeProtocol.transactionLength...])
+        (transaction, body) = content
     }
 
     /// 要求への応答なら結果を返します。取引番号が違うもの（古い要求の応答など）には `nil` を返します。
@@ -291,7 +307,7 @@ struct EyeControlReply: Equatable, Sendable {
 /// 映像メッセージの本体です。付帯情報のうち、使うのは撮影した時刻だけです。
 struct EyeVideoPacket {
     /// 撮影した時刻の位置です。数値はリトルエンディアンです。
-    private static let capturedAtOffset = 24
+    static let capturedAtOffset = 24
 
     /// コマを撮影した時刻です。頭の動きと同じ、メガネの時計で測ります。単位はナノ秒です。
     let capturedAt: UInt64

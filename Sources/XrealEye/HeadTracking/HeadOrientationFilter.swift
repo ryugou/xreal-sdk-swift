@@ -4,7 +4,8 @@ import simd
 ///
 /// 角速度を足し合わせて向きを求め、前後と左右の傾きは重力に合わせます。左右の向きには基準がないため、時間とともに少しずつずれます。
 struct HeadOrientationFilter {
-    private static let gravity = 9.81
+    /// 重力の加速度です。単位はm/s²です。
+    static let gravity = 9.81
     /// 加速度の大きさが重力からこれ以上外れたら、動きによる加速度とみなし、傾きの基準に使いません。単位はm/s²です。
     private static let gravityTolerance = 1.5
     /// 傾きを重力に合わせる速さ（秒）です。短いほど動きの加速度に引かれ、長いほど角速度のずれが傾きに残ります。

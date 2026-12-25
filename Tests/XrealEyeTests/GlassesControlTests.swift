@@ -138,9 +138,10 @@ struct GlassesControlTests {
         #expect(try await harness.control.softwareVersion() == harness.glasses.settings.softwareVersion)
         #expect(try await harness.control.dspVersion() == harness.glasses.settings.dspVersion)
         #expect(try await harness.control.displayMode() == .mono)
-        harness.glasses.settings.displayMode = 1
+        harness.glasses.settings.displayMode = .stereo
         #expect(try await harness.control.displayMode() == .stereo)
-        harness.glasses.settings.displayMode = 2
+        // 知らない見せ方です。
+        harness.glasses.setBehavior { $0.settingReply = .number(2) }
         await #expect(throws: GlassesControlError.replyUnreadable) { try await harness.control.displayMode() }
     }
 
@@ -166,13 +167,13 @@ struct GlassesControlTests {
             try await harness.control.setBrightness(level)
             #expect(Int(harness.glasses.settings.brightness) == level)
         }
-        for (dimming, value) in [(GlassesDimming.dark, 2), (.clear, 0), (.medium, 1)] as [(GlassesDimming, UInt8)] {
+        for dimming in [GlassesDimming.dark, .clear, .medium] {
             try await harness.control.setDimming(dimming)
-            #expect(harness.glasses.settings.dimming == value)
+            #expect(harness.glasses.settings.dimming == dimming)
         }
-        for (mode, value) in [(GlassesDisplayMode.stereo, 1), (.mono, 0)] as [(GlassesDisplayMode, UInt8)] {
+        for mode in [GlassesDisplayMode.stereo, .mono] {
             try await harness.control.setDisplayMode(mode)
-            #expect(harness.glasses.settings.displayMode == value)
+            #expect(harness.glasses.settings.displayMode == mode)
         }
     }
 

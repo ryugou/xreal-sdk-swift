@@ -18,11 +18,11 @@
 - iPhoneと1SをつなぐUSB-Cケーブル
 - Swift 6に対応するXcode（16以降）
 
-動作を確かめた組み合わせは <doc:StatesAndLimits> に記載します。
+動作を確かめた組み合わせは <doc:StatesAndLimits> に記載します。1SとEyeが手元にないときは、模擬のメガネで試せます（<doc:SimulatingGlasses>）。
 
 ## パッケージを追加する
 
-Xcodeでは「File」メニューの「Add Package Dependencies…」を選び、次のURLを指定します。依存の条件には「Up to Next Minor Version」を選び、`0.6.0` を指定します。
+Xcodeでは「File」メニューの「Add Package Dependencies…」を選び、次のURLを指定します。依存の条件には「Up to Next Minor Version」を選び、`0.7.0` を指定します。
 
 ```
 https://github.com/ryugou/xreal-sdk-swift.git
@@ -32,7 +32,7 @@ https://github.com/ryugou/xreal-sdk-swift.git
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/ryugou/xreal-sdk-swift.git", .upToNextMinor(from: "0.6.0")),
+    .package(url: "https://github.com/ryugou/xreal-sdk-swift.git", .upToNextMinor(from: "0.7.0")),
 ],
 targets: [
     .target(
@@ -138,7 +138,7 @@ let client = EyeStreamClient { event in
 
 | 理由 | 確かめること |
 | --- | --- |
-| ``EyeInterruption/glassesNotFound`` | USB-Cケーブルを挿し直します。メガネの設定画面の「Developer」で「[TCP/IP](https://tutorials.xreal.com/docs/glasses/one-series/osd/tcp-ip)」を切っているときは、入れ直します。1Sとつないでいないシミュレータでも、この理由になります。 |
+| ``EyeInterruption/glassesNotFound`` | USB-Cケーブルを挿し直します。メガネの設定画面の「Developer」で「[TCP/IP](https://tutorials.xreal.com/docs/glasses/one-series/osd/tcp-ip)」を切っているときは、入れ直します。シミュレータでも、模擬のメガネ（<doc:SimulatingGlasses>）を動かしていなければ、この理由になります。 |
 | ``EyeConnectionFailure/localNetworkDenied`` | iPhoneの「設定」→「プライバシーとセキュリティ」→「ローカルネットワーク」で、アプリを許可します。 |
 | ``EyeInterruption/connectionFailed(_:_:_:)`` | USB-Cケーブルを挿し直します。1Sと通信するほかのアプリがあれば終了します。 |
 | ``EyeInterruption/noVideo(_:)`` | USB-Cケーブルを挿し直します。開始を受け付けても映像が届かず、挿し直しで戻った例が[公開資料](https://github.com/nikryden/Screen-XREAL-1S/blob/dd7ffc93652355331c2b2dba28551de9d17f6363/docs/findings/xreal-eye-camera.md#colour-rgb-camera)にあります。 |

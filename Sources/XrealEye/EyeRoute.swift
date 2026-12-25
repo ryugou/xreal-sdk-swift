@@ -52,12 +52,15 @@ extension EyeConnectionFailure {
 
 /// 1Sへ届く有線経路です。接続を、見つけたインターフェイスに限定します。
 struct EyeRoute {
+    /// 接続先です。模擬のメガネが動いていれば、1Sの代わりにそちらになります。
+    let endpoint: EyeEndpoint
     private let host: NWEndpoint.Host
     private let link: EyeLink
 
-    init(endpoint: EyeEndpoint, afterFailures failures: Int) throws(GlassesInterruption) {
+    init(endpoint wanted: EyeEndpoint, afterFailures failures: Int) throws(GlassesInterruption) {
+        endpoint = wanted == .glasses ? try GlassesSimulator.shared.endpoint() ?? wanted : wanted
         if endpoint.host == EyeProtocol.loopbackHost {
-            // 試験用の模擬メガネは、NCMでつながる1Sの代わりとして扱います。
+            // 模擬のメガネは、NCMでつながる1Sの代わりとして扱います。
             host = NWEndpoint.Host(endpoint.host)
             link = .ncm
             return

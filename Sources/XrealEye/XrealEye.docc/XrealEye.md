@@ -31,6 +31,7 @@ iOSアプリで、XREAL 1Sに取り付けたXREAL Eyeのカラー映像と、頭
 - 手の関節の場所と、つまむ動きを映像から求め、手で板のボタンを押したり、板を動かしたりできます。
 - メガネの版を読み取り、明るさなどを変え、ボタンや温度の知らせを受け取ります。
 - 途切れたことや、iPhoneの電池と温度の問題を画面に出す、SwiftUIの部品があります。
+- 模擬のメガネをアプリの中で動かし、1SとEyeがなくても、アプリの動きを試せます。
 - 外部のパッケージに依存しません。
 
 アプリの状態に合わせた開始と停止は、利用側で行います。公式のSDKにある機能のうち、どれを使えるかは <doc:UnitySDKComparison> に示します。
@@ -43,6 +44,14 @@ iOSアプリで、XREAL 1Sに取り付けたXREAL Eyeのカラー映像と、頭
 
 - <doc:GettingStarted>
 - <doc:StatesAndLimits>
+
+### メガネがないときの確認
+
+- <doc:SimulatingGlasses>
+- ``GlassesSimulator``
+- ``GlassesSimulatorError``
+- ``GlassesSimulatorView``
+- ``SimulatedPicture``
 
 ### 受信
 

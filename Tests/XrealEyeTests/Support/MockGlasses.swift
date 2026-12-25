@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import Testing
 @testable import XrealEye
 
 /// 試験用の模擬メガネです。この機器自身（127.0.0.1）でだけ待ち受け、Eyeと同じ形で映像の開始・停止に応え、試験用のHEVCを送ります。
@@ -29,6 +30,8 @@ final class MockGlasses: @unchecked Sendable {
     /// 情報の読み取りと設定の変更への応え方です。
     enum SettingReply: Sendable, Equatable {
         case answer
+        /// 読み取った値の代わりに、この数を返します。
+        case number(UInt64)
         case reject(status: UInt8)
         /// 読めない本体を返します。
         case unreadable
@@ -65,13 +68,6 @@ final class MockGlasses: @unchecked Sendable {
         var corruptAfterFrames: Int?
     }
 
-    /// 受け取った制御の要求です。
-    struct Command: Sendable, Equatable {
-        let kind: UInt16
-        let transaction: UInt32
-        let body: [UInt8]
-    }
-
     /// 温度の知らせの種類です。
     private static let unsolicitedKind: UInt16 = 0x278A
     /// 上限を超える長さです。
@@ -92,8 +88,8 @@ final class MockGlasses: @unchecked Sendable {
     private var currentVideo: NWConnection?
     private var connections: [NWConnection] = []
     private var controlConnections: [NWConnection] = []
-    private var log: [Command] = []
-    private var device = MockGlassesSettings()
+    private var log: [SimulatedRequest] = []
+    private var device = SimulatedSettings()
     /// 届いて、まだ応えていない設定の要求の数です。
     private var unanswered = 0
     private var mostUnanswered = 0
@@ -122,14 +118,15 @@ final class MockGlasses: @unchecked Sendable {
     /// 待ち受けを始めます。`suspend()` の後に呼ぶと、同じポートで待ち受け直します。
     func start() async throws {
         // 受信側は映像、制御の順に接続します。映像だけが先につながらないよう、制御から待ち受けます。
-        try await control.open()
-        try await video.open()
+        try await control.listen()
+        try await video.listen()
     }
 
     /// 接続先です。待ち受けを始めた後に使います。
     func endpoint() throws -> EyeEndpoint {
         let ports = queue.sync { (video.port, control.port) }
-        return try EyeEndpoint(host: EyeProtocol.loopbackHost, videoPort: ports.0, controlPort: ports.1)
+        return try EyeEndpoint(
+            host: EyeProtocol.loopbackHost, videoPort: try #require(ports.0).rawValue, controlPort: try #require(ports.1).rawValue)
     }
 
     func setBehavior(_ change: @Sendable (inout Behavior) -> Void) {
@@ -153,7 +150,7 @@ final class MockGlasses: @unchecked Sendable {
 
     /// `suspendControl()` で閉じた制御を、同じポートで待ち受け直します。
     func resumeControl() async throws {
-        try await control.open()
+        try await control.listen()
     }
 
     /// `pauseAfterFrames` で止めた映像を、同じ接続のまま送り直します。
@@ -183,7 +180,7 @@ final class MockGlasses: @unchecked Sendable {
         controlConnections.forEach { $0.send(content: data, completion: .idempotent) }
     }
 
-    var settings: MockGlassesSettings {
+    var settings: SimulatedSettings {
         get { queue.sync { device } }
         set { queue.sync { device = newValue } }
     }
@@ -192,7 +189,8 @@ final class MockGlasses: @unchecked Sendable {
     var maxUnansweredSettings: Int { queue.sync { mostUnanswered } }
     /// いま開いている制御の接続の数です。
     var openControlConnectionCount: Int { queue.sync { controlConnections.count } }
-    var commands: [Command] { queue.sync { log } }
+    /// 受け取った制御の要求です。
+    var commands: [SimulatedRequest] { queue.sync { log } }
     var commandKinds: [UInt16] { queue.sync { log.map(\.kind) } }
     var videoConnectionCount: Int { queue.sync { videoAccepted } }
     var controlConnectionCount: Int { queue.sync { controlAccepted } }
@@ -241,44 +239,39 @@ final class MockGlasses: @unchecked Sendable {
     }
 
     private func handle(_ message: EyeMessage, on connection: NWConnection) {
-        let bytes = [UInt8](message.payload)
-        guard bytes.count >= EyeProtocol.transactionLength else { return }
-        let transaction = EyeMessageFramer.bigEndianUInt32(bytes, at: 0)
-        let command = Command(kind: message.kind, transaction: transaction, body: Array(bytes[EyeProtocol.transactionLength...]))
+        guard let command = SimulatedRequest(message) else { return }
         log.append(command)
-        switch message.kind {
-        case EyeCommand.startStream.kind: answerStart(transaction, on: connection)
-        case EyeCommand.stopStream.kind: answerStop(transaction, on: connection)
+        switch command.kind {
+        case EyeCommand.startStream.kind: answerStart(command, on: connection)
+        case EyeCommand.stopStream.kind: answerStop(command, on: connection)
         default: answerSetting(command, on: connection)
         }
     }
 
-    private func answerStart(_ transaction: UInt32, on connection: NWConnection) {
-        let kind = EyeCommand.startStream.kind
+    private func answerStart(_ command: SimulatedRequest, on connection: NWConnection) {
         switch behavior.startReply {
         case .accept:
-            connection.send(content: Self.reply(kind: kind, transaction: transaction, status: nil), completion: .idempotent)
+            connection.send(content: command.reply(), completion: .idempotent)
             beginStreaming()
         case .reject(let status):
-            connection.send(content: Self.reply(kind: kind, transaction: transaction, status: status), completion: .idempotent)
+            connection.send(content: command.reply(Self.rejected(status)), completion: .idempotent)
         case .silent:
             break
         case .silentButStream:
             beginStreaming()
         case .acceptAfterNoise:
-            connection.send(content: Self.noise(before: transaction), completion: .idempotent)
+            connection.send(content: Self.noise(before: command), completion: .idempotent)
             beginStreaming()
         }
     }
 
-    private func answerStop(_ transaction: UInt32, on connection: NWConnection) {
-        let kind = EyeCommand.stopStream.kind
+    private func answerStop(_ command: SimulatedRequest, on connection: NWConnection) {
         switch behavior.stopReply {
         case .accept:
             stopStreaming()
-            connection.send(content: Self.reply(kind: kind, transaction: transaction, status: nil), completion: .idempotent)
+            connection.send(content: command.reply(), completion: .idempotent)
         case .reject(let status):
-            connection.send(content: Self.reply(kind: kind, transaction: transaction, status: status), completion: .idempotent)
+            connection.send(content: command.reply(Self.rejected(status)), completion: .idempotent)
         case .silent:
             stopStreaming()
         case .ignore:
@@ -287,41 +280,34 @@ final class MockGlasses: @unchecked Sendable {
     }
 
     /// 情報の読み取りと設定の変更に応えます。動作が記録されていない要求には応えません。
-    private func answerSetting(_ command: Command, on connection: NWConnection) {
+    private func answerSetting(_ command: SimulatedRequest, on connection: NWConnection) {
         unanswered += 1
         mostUnanswered = max(mostUnanswered, unanswered)
         queue.asyncAfter(deadline: .now() + behavior.settingDelay) { [self] in
             unanswered -= 1
             let body: [UInt8]? = switch behavior.settingReply {
-            case .answer: device.answer(kind: command.kind, body: command.body)
-            case .reject(let status): [0x22, 0x02, 0x08, status]
+            case .answer: device.answer(to: command)
+            case .number(let value): EyeControlReply.body(.number(value))
+            case .reject(let status): Self.rejected(status)
             case .unreadable: [0x22, 0x05]
             case .silent: nil
             }
             guard let body, !behavior.unansweredKinds.contains(command.kind) else { return }
-            let reply = Self.reply(kind: command.kind, transaction: command.transaction, body: body)
-            connection.send(content: reply, completion: .idempotent)
+            connection.send(content: command.reply(body), completion: .idempotent)
         }
     }
 
-    /// 開始と停止の応答です。`22 00`、拒むときは `22 02 08 <状態>` を付けます。
-    private static func reply(kind: UInt16, transaction: UInt32, status: UInt8?) -> Data {
-        reply(kind: kind, transaction: transaction, body: status.map { [0x22, 0x02, 0x08, $0] } ?? [0x22, 0x00])
-    }
-
-    /// 取引番号の後ろに本体を付けます。取引番号は、1Sと同じく最上位ビットを落として返します。
-    private static func reply(kind: UInt16, transaction: UInt32, body: [UInt8]) -> Data {
-        let payload = bigEndian(transaction & ~EyeProtocol.transactionFlag) + Data(body)
-        return EyeMessage(kind: kind, payload: payload).encoded
-    }
+    /// 要求を拒む応答の本体です。
+    private static func rejected(_ status: UInt8) -> [UInt8] { [0x22, 0x02, 0x08, status] }
 
     /// 取引番号に足りない短い通知、別の取引番号の通知、古い取引番号で拒む応答、本当の応答を1回の書き込みに連ねます。
-    private static func noise(before transaction: UInt32) -> Data {
-        let other = (transaction &- 1) | EyeProtocol.transactionFlag
+    private static func noise(before command: SimulatedRequest) -> Data {
+        let other = SimulatedRequest(
+            kind: command.kind, transaction: (command.transaction &- 1) | EyeProtocol.transactionFlag, body: command.body)
         var data = EyeMessage(kind: unsolicitedKind, payload: Data([0x01, 0x02])).encoded
-        data += EyeMessage(kind: unsolicitedKind, payload: bigEndian(other) + Data([0x22, 0x00])).encoded
-        data += reply(kind: EyeCommand.startStream.kind, transaction: other, status: 1)
-        data += reply(kind: EyeCommand.startStream.kind, transaction: transaction, status: nil)
+        data += EyeMessage(kind: unsolicitedKind, payload: bigEndian(other.transaction) + Data([0x22, 0x00])).encoded
+        data += other.reply(rejected(1))
+        data += command.reply()
         return data
     }
 

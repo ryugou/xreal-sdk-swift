@@ -12,7 +12,7 @@ public enum GlassesEvent: Equatable, Sendable {
 
 extension GlassesEvent {
     /// ボタンの知らせの本体の長さと、中の位置と値です。数値はリトルエンディアンです。
-    private enum ButtonLayout {
+    enum ButtonLayout {
         static let length = 64
         static let button = 0
         static let state = 4
@@ -21,7 +21,7 @@ extension GlassesEvent {
     }
 
     /// 温度の知らせの欄の番号です。
-    private enum TemperatureField {
+    enum TemperatureField {
         /// センサーの番号と温度を包む欄です。
         static let content: UInt64 = 3
         /// 番号が0のときは省かれます。
@@ -30,7 +30,7 @@ extension GlassesEvent {
     }
 
     /// 画面の信号の知らせの、欄の番号と値です。
-    private enum SignalField {
+    enum SignalField {
         static let state: UInt64 = 3
         static let present: UInt64 = 1
         static let lost: UInt64 = 2

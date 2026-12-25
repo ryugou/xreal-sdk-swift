@@ -70,7 +70,7 @@
 | [ライセンスによる機能の追加](https://docs.xreal.com/Getting%20Started%20with%20XREAL%20SDK) | ライセンスを設定し、追加の機能を使えるようにします。 | 使えません。 |
 | [ControlGlasses](https://docs.xreal.com/Tools/ControlGlasses) | メガネを3D表示に切り替えるAndroidアプリです。状態とファームウェアの版の確認、リフレッシュレートの変更、アプリの自動起動もできます。 | 一部を使えます。``GlassesControl`` で、3D表示への切り替えと、メガネのソフトウェアの版の確認ができます。リフレッシュレートの変更と、アプリの自動起動はできません。 |
 | [ログの自動保存](https://docs.xreal.com/Getting%20Started%20with%20XREAL%20SDK) | アプリを起動するたびに、Androidのログを保存します。 | 使えません。 |
-| [シミュレーター](https://docs.xreal.com/Tools/Emulator) | メガネを使わず、Unityの編集画面で操作を試します。 | 使えません。 |
+| [シミュレーター](https://docs.xreal.com/Tools/Emulator) | メガネを使わず、Unityの編集画面で、頭の動きとコントローラーの操作を試します。 | 一部を使えます。``GlassesSimulator`` がメガネの代わりになり、頭の向き、カメラの映像、ボタンや温度の知らせ、ケーブルの抜き差しを、iOSシミュレータで試せます（<doc:SimulatingGlasses>）。頭の位置の移動と、コントローラーの動きはまねません。 |
 | [メッシュの保存と再利用](https://docs.xreal.com/Depth%20Mesh/Use%20Meshes%20in%20the%20Editor) | 実機で得たメッシュを保存し、Unityの編集画面で使います。 | 使えません。 |
 | [CloudXR](https://docs.xreal.com/Tools/XR%20Streaming) | PCのSteamVRの映像を、Wi-Fiでメガネに配信します。 | 使えません。 |
 

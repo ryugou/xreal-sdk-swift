@@ -80,9 +80,9 @@ private final class Line: Sendable {
             reading.mutate { $0 = Reading(connection: connection, reader: reader) }
             if startsReading { reader.start() } else { waiting.mutate { $0 = reader } }
         }
-        try await listener.open()
+        try await listener.listen()
         let port = queue.sync { [listener] in listener.port }
-        sender = NWConnection(host: .ipv4(.loopback), port: try #require(.init(rawValue: port)), using: .tcp)
+        sender = NWConnection(host: .ipv4(.loopback), port: try #require(port), using: .tcp)
         sender.start(queue: queue)
     }
 

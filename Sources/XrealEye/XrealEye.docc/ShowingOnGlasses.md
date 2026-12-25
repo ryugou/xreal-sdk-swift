@@ -84,4 +84,4 @@ xcrun simctl io booted screenConfig --display=external-0 power on
 xcrun simctl io booted screenshot --display=external-0 glasses.png
 ```
 
-`power off` で、ケーブルを抜いたときの動きを試せます。
+`power off` で、画面が外れたときの動きを試せます。頭の向き、メガネのボタン、映像も試すときは、模擬のメガネを一緒に動かします（<doc:SimulatingGlasses>）。

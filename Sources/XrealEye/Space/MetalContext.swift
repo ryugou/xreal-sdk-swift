@@ -57,6 +57,15 @@ struct MetalContext {
     }
 }
 
+extension MTLCommandBuffer {
+    /// 命令をGPUに送り、終わるまで待ちます。途中で失敗すれば、理由を投げます。
+    func finish() throws {
+        commit()
+        waitUntilCompleted()
+        if let error { throw error }
+    }
+}
+
 extension MTLDevice {
     /// テクスチャの1辺の画素数の上限です。超えると、Metalは誤りを返さず、アプリが異常終了します。
     ///
@@ -64,8 +73,12 @@ extension MTLDevice {
     var longestTextureSide: Int { supportsFamily(.apple3) || supportsFamily(.mac2) ? 16_384 : 8192 }
 
     /// GPUだけが読み書きするテクスチャです。
-    func makeTexture(_ format: MTLPixelFormat, width: Int, height: Int, usage: MTLTextureUsage) throws -> any MTLTexture {
-        let shape = try textureShape(format, width: width, height: height, usage: usage)
+    ///
+    /// - Parameter isMipmapped: `true` なら、半分ずつに縮めた画像の入れ物も付けます。
+    func makeTexture(
+        _ format: MTLPixelFormat, width: Int, height: Int, usage: MTLTextureUsage, isMipmapped: Bool = false
+    ) throws -> any MTLTexture {
+        let shape = try textureShape(format, width: width, height: height, usage: usage, isMipmapped: isMipmapped)
         shape.storageMode = .private
         guard let texture = makeTexture(descriptor: shape) else { throw MetalUnavailable() }
         return texture
@@ -83,13 +96,13 @@ extension MTLDevice {
     }
 
     private func textureShape(
-        _ format: MTLPixelFormat, width: Int, height: Int, usage: MTLTextureUsage
+        _ format: MTLPixelFormat, width: Int, height: Int, usage: MTLTextureUsage, isMipmapped: Bool = false
     ) throws(UnsupportedTextureSize) -> MTLTextureDescriptor {
         guard (1...longestTextureSide).contains(width), (1...longestTextureSide).contains(height) else {
             throw UnsupportedTextureSize(width: width, height: height)
         }
         let shape = MTLTextureDescriptor.texture2DDescriptor(
-            pixelFormat: format, width: width, height: height, mipmapped: false)
+            pixelFormat: format, width: width, height: height, mipmapped: isMipmapped)
         shape.usage = usage
         return shape
     }

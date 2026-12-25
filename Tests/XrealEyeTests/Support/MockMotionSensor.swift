@@ -1,6 +1,7 @@
 import Foundation
 import Network
 import simd
+import Testing
 @testable import XrealEye
 
 /// 試験用の模擬センサーです。この機器自身（127.0.0.1）でだけ待ち受け、1Sと同じ形で頭の動きを送り続けます。
@@ -32,12 +33,12 @@ final class MockMotionSensor: @unchecked Sendable {
 
     /// 待ち受けを始めます。`suspend()` の後に呼ぶと、同じポートで待ち受け直します。
     func start() async throws {
-        try await listener.open()
+        try await listener.listen()
     }
 
     /// 接続先です。待ち受けを始めた後に使います。
     func endpoint() throws -> EyeEndpoint {
-        try EyeEndpoint(host: EyeProtocol.loopbackHost, motionPort: queue.sync { listener.port })
+        try EyeEndpoint(host: EyeProtocol.loopbackHost, motionPort: try #require(queue.sync { listener.port }).rawValue)
     }
 
     /// ケーブルを抜いたときのように、待ち受けと接続を閉じます。
