@@ -41,7 +41,7 @@ enum TestCalibration {
 }
 
 extension GlassesCalibration {
-    /// 左右の目の視点が、位置も向きも視野も違う値です。
+    /// 左右の目とカメラの視点が、位置も向きも視野も違う値です。
     static let uneven = GlassesCalibration(
         leftEye: GlassesViewpoint(
             position: [-0.03, 0.001, 0], orientation: simd_quatf(angle: -0.03, axis: [0, 1, 0]),
@@ -49,5 +49,8 @@ extension GlassesCalibration {
         rightEye: GlassesViewpoint(
             position: [0.034, -0.001, 0], orientation: simd_quatf(angle: 0.02, axis: simd_normalize([1, 1, 0])),
             lens: LensModel(focalLength: [1.33, 2.26], center: [0.49, 0.45])),
-        camera: nil)
+        camera: GlassesViewpoint(
+            position: [0.012, 0.02, -0.03], orientation: simd_quatf(angle: 0.08, axis: simd_normalize([1, -0.6, 0.4])),
+            lens: LensModel(
+                focalLength: [0.475, 0.85], center: [0.52, 0.47], radial: [-0.055, 0.07, -0.034], tangential: [0.002, -0.001])))
 }

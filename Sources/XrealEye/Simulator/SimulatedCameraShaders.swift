@@ -1,15 +1,12 @@
 /// ``SimulatedCamera`` が使う、GPUの処理です。
 ///
-/// レンズのゆがみに合わせるため、絵の全体を升目に分け、升目の角に写る方向を渡して、間を補います。色は、画像の値のまま扱います。
+/// ``LensMesh`` の升目の角に写る方向を渡します。色は、画像の値のまま扱います。
 enum SimulatedCameraShaders {
-    /// 升目の数です。
-    static let columns = 64
-    static let rows = 36
-    static let vertexCount = columns * rows * 6
-
     static let source = """
     #include <metal_stdlib>
     using namespace metal;
+
+    \(LensMesh.source)
 
     struct Corner {
         float4 position [[position]];
@@ -21,12 +18,8 @@ enum SimulatedCameraShaders {
     vertex Corner corner(
         uint index [[vertex_id]], constant float2 *directions [[buffer(0)]], constant float3x3 &rotation [[buffer(1)]]
     ) {
-        constexpr uint2 corners[6] = { uint2(0, 0), uint2(1, 0), uint2(0, 1), uint2(0, 1), uint2(1, 0), uint2(1, 1) };
-        uint cell = index / 6;
-        uint2 corner = uint2(cell % \(columns), cell / \(columns)) + corners[index % 6];
-        float2 place = float2(corner) / float2(\(columns), \(rows));
-        float3 seen = float3(directions[corner.y * \(columns + 1) + corner.x], 1);
-        return { float4(place.x * 2 - 1, 1 - place.y * 2, 0, 1), rotation * seen };
+        MeshCorner corner = meshCorner(index);
+        return { corner.position, rotation * float3(directions[corner.number], 1) };
     }
 
     /// 方角の目盛りです。水平線の上と下を塗り分け、10度ごとに線を引きます。正面の方角の線は、色を変えます。

@@ -14,26 +14,29 @@ final class SpaceCompositor: @unchecked Sendable {
     let context: MetalContext
     private let picturePipeline: any MTLRenderPipelineState
     private let panelPipeline: any MTLRenderPipelineState
+    private let lensPipeline: any MTLRenderPipelineState
 
     init() throws {
         context = try MetalContext(source: SpaceShaders.source)
         picturePipeline = try context.overlay(vertex: "pictureCorner", fragment: "pictureColor", format: Self.screenFormat)
         panelPipeline = try context.overlay(vertex: "panelCorner", fragment: "panelColor", format: Self.screenFormat)
+        lensPipeline = try context.overlay(vertex: "lensCorner", fragment: "lensColor", format: Self.screenFormat)
     }
 
-    /// 画像と板を重ね、画面の左から順に、目ごとに同じ幅で並べます。何も重ねないところは黒です。
+    /// 画像と板を重ね、画面の左から順に、目ごとに同じ幅で並べます。
     ///
     /// - Parameters:
     ///   - picture: 描き終えた画像です。描いたときから頭が動いた分だけ、ずらします。
     ///   - panels: 奥から順に重ねる板です。
     ///   - screens: 画面に並べる順の、画面の視点です。
     ///   - pose: 画面に出るときの、頭の姿勢です。
-    ///   - present: 描く命令を送る前に、画面に出す命令を加えます。
+    ///   - isOpaque: 何も重ねないところを、黒にするかどうかです。`false` では透明にします。
+    /// - Returns: 描く命令の入れ物です。まだGPUに送っていないので、続きの命令を加えてから送ります。
     func compose(
         _ picture: SpacePicture?, _ panels: [PanelPicture], on screens: [GlassesViewpoint], for pose: HeadPose,
-        onto target: any MTLTexture, present: (any MTLCommandBuffer) -> Void
-    ) throws(MetalUnavailable) {
-        let (commands, encoder) = try context.startDrawing(onto: target)
+        onto target: any MTLTexture, isOpaque: Bool = true
+    ) throws(MetalUnavailable) -> any MTLCommandBuffer {
+        let (commands, encoder) = try context.startDrawing(onto: target, isOpaque: isOpaque)
         let width = Double(target.width) / Double(screens.count)
         let behind = panels.filter(\.placement.isBehindObjects)
         let inFront = panels.filter { !$0.placement.isBehindObjects }
@@ -41,17 +44,16 @@ final class SpaceCompositor: @unchecked Sendable {
             encoder.setViewport(MTLViewport(
                 originX: Double(eye) * width, originY: 0, width: width, height: Double(target.height), znear: 0, zfar: 1))
             for panel in behind { draw(panel, eye, on: screen, for: pose, with: encoder) }
-            if let picture { draw(picture, isOpaque: behind.isEmpty, eye, on: screen, for: pose, with: encoder) }
+            if let picture { draw(picture, isOpaque: isOpaque && behind.isEmpty, eye, on: screen, for: pose, with: encoder) }
             for panel in inFront { draw(panel, eye, on: screen, for: pose, with: encoder) }
         }
         encoder.endEncoding()
-        present(commands)
         // GPUが読み終わるまで、次の画像に使い回されないようにします。
         commands.addCompletedHandler { _ in withExtendedLifetime((picture, panels)) {} }
-        commands.commit()
+        return commands
     }
 
-    /// - Parameter isOpaque: 奥に板がなければ `true` です。画像のアルファを使わないので、アルファを書かない描き方でも、描いたとおりに出ます。
+    /// - Parameter isOpaque: 奥に何も見えなければ `true` です。画像のアルファを使わないので、アルファを書かない描き方でも、描いたとおりに出ます。
     private func draw(
         _ picture: SpacePicture, isOpaque: Bool, _ eye: Int, on screen: GlassesViewpoint, for pose: HeadPose,
         with encoder: any MTLRenderCommandEncoder
@@ -80,6 +82,23 @@ final class SpaceCompositor: @unchecked Sendable {
         encoder.setFragmentBytes(&shape, length: MemoryLayout.size(ofValue: shape), index: 0)
         encoder.setFragmentTexture(panel.content.texture, index: 0)
         encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+    }
+
+    /// ゆがみのない画面の画像を、カメラのレンズに合わせて曲げる命令を加えます。
+    ///
+    /// - Parameters:
+    ///   - image: ``CameraScreen`` に描いた画像です。
+    ///   - places: ``CameraScreen/places`` です。
+    ///   - target: 描く先です。カメラの映像と同じ範囲になります。
+    func bend(
+        _ image: any MTLTexture, _ places: any MTLBuffer, onto target: any MTLTexture, with commands: any MTLCommandBuffer
+    ) throws(MetalUnavailable) {
+        let encoder = try commands.startDrawing(onto: target, isOpaque: false)
+        encoder.setRenderPipelineState(lensPipeline)
+        encoder.setVertexBuffer(places, offset: 0, index: 0)
+        encoder.setFragmentTexture(image, index: 0)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: LensMesh.vertexCount)
+        encoder.endEncoding()
     }
 
     /// GPUに渡す、板の形です。``SpaceShaders`` の `PanelShape` と同じ並びです。

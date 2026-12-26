@@ -6,6 +6,8 @@ enum SpaceShaders {
     #include <metal_stdlib>
     using namespace metal;
 
+    \(LensMesh.source)
+
     // 色は、どれもアルファを掛けた値で扱います。画像の中の位置は、左上を原点とし、画素を単位とします。
 
     constexpr sampler linear(filter::linear, address::clamp_to_zero);
@@ -132,6 +134,22 @@ enum SpaceShaders {
             sharp(image, place, low, high), averaged(image, place, across, down, steps, low, high),
             saturate(max(steps.x, steps.y) - 1));
         return float4(encoded(color.rgb), color.a) * coverage.x * coverage.y;
+    }
+
+    struct LensCorner {
+        float4 position [[position]];
+        /// 曲げる前の画像の中の位置です。左上が(0, 0)、右下が(1, 1)です。
+        float2 place;
+    };
+
+    vertex LensCorner lensCorner(uint index [[vertex_id]], constant float2 *places [[buffer(0)]]) {
+        MeshCorner corner = meshCorner(index);
+        return { corner.position, places[corner.number] };
+    }
+
+    fragment float4 lensColor(LensCorner in [[stage_in]], texture2d<float> image [[texture(0)]]) {
+        float2 size = float2(image.get_width(), image.get_height());
+        return sharp(image, in.place * size, 0.5, size - 0.5);
     }
     """
 }

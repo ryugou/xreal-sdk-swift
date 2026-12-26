@@ -234,9 +234,10 @@ struct PanelPictureTests {
             kept = marker
             let panel = try GlassesPanel(position: [0, 0, -1], width: 0.4, picture: picture)
             let shown = try #require(panel.picture(at: 0, device: compositor.device))
-            try compositor.compose(
-                nil, [shown], on: [GlassesCalibration.typical.centerEye], for: .front, onto: target.texture
-            ) { $0.encodeWaitForEvent(blocker, value: 1) }
+            let commands = try compositor.compose(
+                nil, [shown], on: [GlassesCalibration.typical.centerEye], for: .front, onto: target.texture)
+            commands.encodeWaitForEvent(blocker, value: 1)
+            commands.commit()
         }
         #expect(kept != nil)
         blocker.signaledValue = 1

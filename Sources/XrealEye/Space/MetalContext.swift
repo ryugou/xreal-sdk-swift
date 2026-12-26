@@ -45,19 +45,29 @@ struct MetalContext {
         return try device.makeRenderPipelineState(descriptor: descriptor)
     }
 
-    /// 描く命令の入れ物と、命令を入れる口です。描く先は、黒で塗ってから使います。
-    func startDrawing(onto target: any MTLTexture) throws(MetalUnavailable) -> (any MTLCommandBuffer, any MTLRenderCommandEncoder) {
-        let pass = MTLRenderPassDescriptor()
-        pass.colorAttachments[0].texture = target
-        pass.colorAttachments[0].loadAction = .clear
-        pass.colorAttachments[0].storeAction = .store
-        guard let commands = queue.makeCommandBuffer(),
-              let encoder = commands.makeRenderCommandEncoder(descriptor: pass) else { throw MetalUnavailable() }
-        return (commands, encoder)
+    /// 描く命令の入れ物と、命令を入れる口です。描く先は、先に塗りつぶします。
+    ///
+    /// - Parameter isOpaque: `true` なら黒で、`false` なら透明で塗ります。
+    func startDrawing(
+        onto target: any MTLTexture, isOpaque: Bool = true
+    ) throws(MetalUnavailable) -> (any MTLCommandBuffer, any MTLRenderCommandEncoder) {
+        guard let commands = queue.makeCommandBuffer() else { throw MetalUnavailable() }
+        return (commands, try commands.startDrawing(onto: target, isOpaque: isOpaque))
     }
 }
 
 extension MTLCommandBuffer {
+    /// 続けて別の先に描く、命令を入れる口です。描く先の塗り方は、``MetalContext/startDrawing(onto:isOpaque:)`` と同じです。
+    func startDrawing(onto target: any MTLTexture, isOpaque: Bool) throws(MetalUnavailable) -> any MTLRenderCommandEncoder {
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = target
+        pass.colorAttachments[0].loadAction = .clear
+        pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: isOpaque ? 1 : 0)
+        pass.colorAttachments[0].storeAction = .store
+        guard let encoder = makeRenderCommandEncoder(descriptor: pass) else { throw MetalUnavailable() }
+        return encoder
+    }
+
     /// 命令をGPUに送り、終わるまで待ちます。途中で失敗すれば、理由を投げます。
     func finish() throws {
         commit()
@@ -93,6 +103,14 @@ extension MTLDevice {
             format, width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer), usage: usage)
         guard let texture = makeTexture(descriptor: shape, iosurface: surface, plane: 0) else { throw MetalUnavailable() }
         return texture
+    }
+
+    /// GPUに渡す値の並びです。
+    func makeBuffer(of values: [SIMD2<Float>]) throws(MetalUnavailable) -> any MTLBuffer {
+        guard let buffer = makeBuffer(bytes: values, length: MemoryLayout<SIMD2<Float>>.stride * values.count) else {
+            throw MetalUnavailable()
+        }
+        return buffer
     }
 
     private func textureShape(

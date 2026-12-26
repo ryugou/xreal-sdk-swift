@@ -19,6 +19,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 - 受信中の映像を表示する、SwiftUIの部品があります。
 - 受信中のコマを、撮影の日時の入った写真にします。
 - 受信中の映像を、音声や重ねた画像と一緒に動画へ録画できます。
+- メガネに出しているものをカメラの映像に重ね、使う人に見えている様子を録画できます。
 - 頭の向きを追い、いつでも正面を合わせ直せます。
 - カメラと左右の目の位置と視野を読み取り、現実の場所に合わせて物体を重ねられます。
 - 頭の正面にあるものを、見続けて選べます。
@@ -54,6 +55,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 | [メガネがなくても試す](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/simulatingglasses/) | 模擬のメガネの動かし方、映像に写すものの決め方、自動試験での使い方、実機と違うところ |
 | [写真を撮る](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/takingphotos/) | 受信中の1コマを写真にする手順と、写真アプリへの保存 |
 | [録画する](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/recordingvideo/) | 録画の始め方と終え方、音声の加え方、画像の重ね方 |
+| [使う人に見えている様子を録画する](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/recordingfirstpersonview/) | メガネに出しているものをカメラの映像に重ねて録画する手順、重なるもの、3Dの物体を描くときの決まり |
 | [頭の向きを追う](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/trackinghead/) | 描画での使い方、正面の合わせ直し、追い方の切り替え |
 | [景色に位置を合わせて重ねる](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/aligningwithcamera/) | カメラの映像とメガネの画面に、印や3Dの物体を重ねる方法、ずれの原因 |
 | [正面にあるものを選ぶ](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/selectingbygaze/) | 見続けて選ぶ手順と、時間の調整 |
