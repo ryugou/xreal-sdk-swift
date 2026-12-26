@@ -15,9 +15,9 @@ final class LogFileTests {
     }
 
     /// 作れなかった理由です。
-    private func failure(creating url: URL) -> CocoaError.Code? {
+    private func failure(creating url: URL, with create: (URL) throws -> FileHandle = LogFile.create) -> CocoaError.Code? {
         do {
-            _ = try LogFile(creating: url)
+            _ = try LogFile(creating: url, with: create)
             return nil
         } catch {
             return error.code
@@ -49,6 +49,17 @@ final class LogFileTests {
         try FileManager.default.setAttributes([.posixPermissions: 0o555], ofItemAtPath: folder.path)
         #expect(failure(creating: folder.appending(path: "log.log")) == .fileWriteNoPermission)
         try FileManager.default.setAttributes([.posixPermissions: 0o755], ofItemAtPath: folder.path)
+    }
+
+    @Test func 先頭を書けなければ作りかけのファイルを消して理由を投げる() {
+        let url = folder.appending(path: "log.log")
+        // 読み取りのために開いたファイルには、書けません。
+        let reason = failure(creating: url) { url in
+            try Data().write(to: url)
+            return try FileHandle(forReadingFrom: url)
+        }
+        #expect(reason == .fileWriteUnknown)
+        #expect(!FileManager.default.fileExists(atPath: url.path))
     }
 
     @Test(arguments: [

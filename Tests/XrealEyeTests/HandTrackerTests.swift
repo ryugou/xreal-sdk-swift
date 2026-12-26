@@ -123,14 +123,17 @@ struct HandTrackerTests {
     @Test func 調べられない間は理由を一度だけ知らせ調べられるようになると消す() async throws {
         // コマが届かなくなったときの知らせが、渡したコマのすぐ後に出るようにします。それでも、理由は消えません。
         let stage = Stage(patience: 0)
-        let error = NSError(domain: "試験", code: 9)
-        stage.failure.mutate { $0 = error }
-        for time in [1, 1.1] { try await stage.watch(at: time, for: .front) }
-        #expect(stage.log.value.map(\.hands.failure) == [error])
-        #expect(stage.tracker.hands.failure == error)
+        let errors = [1, 2].map { NSError(domain: "試験", code: $0) }
+        for (time, error) in zip([1, 1.1], errors) {
+            stage.failure.mutate { $0 = error }
+            try await stage.watch(at: time, for: .front)
+        }
+        // 理由の中身が変わっても、もう一度は知らせません。読み取れるのは、いちばん新しい理由です。
+        #expect(stage.log.value.map(\.hands.failure) == [errors[0]])
+        #expect(stage.tracker.hands.failure == errors[1])
         stage.failure.mutate { $0 = nil }
         try await stage.watch(at: 1.2, for: .front)
-        #expect(stage.log.value.map(\.hands.failure) == [error, nil])
+        #expect(stage.log.value.map(\.hands.failure) == [errors[0], nil])
         #expect(stage.tracker.hands.failure == nil)
     }
 

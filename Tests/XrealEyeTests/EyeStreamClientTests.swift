@@ -77,6 +77,7 @@ struct EyeStreamClientTests {
         // 混み合う環境では、最初のコマより先に期限が過ぎて、接続し直していることがあります。
         let phases = harness.recorder.phases
         #expect(!phases.contains(.awaitingVideo))
+        #expect(harness.recorder.interruptions.allSatisfy { $0 == .startReplyTimedOut })
         // 応答を待つ期限が過ぎても受信を続けます。
         try await Task.sleep(for: .seconds(timing.replyTimeout + 0.5))
         #expect(await harness.waitForLive())

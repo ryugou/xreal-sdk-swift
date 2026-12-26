@@ -20,12 +20,14 @@ final class LogFile: @unchecked Sendable {
         try self.init(creating: folder.appending(path: "log \(Date().formatted(Self.nameStyle)).log"))
     }
 
-    /// - Parameter url: 作るファイルの場所です。同じ名前のものがあれば、リンクも含めて、触れずに投げます。
-    init(creating url: URL) throws(CocoaError) {
+    /// - Parameters:
+    ///   - url: 作るファイルの場所です。同じ名前のものがあれば、リンクも含めて、触れずに投げます。
+    ///   - create: `url` に新しいファイルを作り、書き込めるように開く処理です。
+    init(creating url: URL, with create: (URL) throws -> FileHandle = LogFile.create) throws(CocoaError) {
         self.url = url
         do {
             let header = try Self.header
-            let handle = try Self.create(url)
+            let handle = try create(url)
             self.handle = handle
             try CocoaError.perform { try handle.write(contentsOf: Data(header.utf8)) } undo: {
                 try FileManager.default.removeFileIfPresent(at: url)
@@ -36,7 +38,7 @@ final class LogFile: @unchecked Sendable {
     }
 
     /// 新しいファイルを、作ると同時に開きます。作ってから開き直すと、その間に差し替えられた、別のファイルに書くことがあります。
-    private static func create(_ url: URL) throws -> FileHandle {
+    static func create(_ url: URL) throws -> FileHandle {
         do {
             let file = try FileDescriptor.open(
                 FilePath(url.path(percentEncoded: false)), .writeOnly, options: [.create, .exclusiveCreate, .closeOnExec],
