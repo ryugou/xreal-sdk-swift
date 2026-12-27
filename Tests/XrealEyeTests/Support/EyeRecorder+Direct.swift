@@ -8,7 +8,7 @@ extension EyeRecorder {
     /// 受信とはつながず、試験で渡したコマだけを書き込みます。
     convenience init(
         to url: URL, resolution: EyeRecordingResolution = .high, includesAudio: Bool = false,
-        compose: (@Sendable (CIImage, EyeFrame) -> CIImage)? = nil
+        compose: (@Sendable (CIImage, EyeFrame) throws -> CIImage)? = nil
     ) throws(EyeRecordingError) {
         try self.init(EyeStreamClient { _ in }, to: url, resolution: resolution, includesAudio: includesAudio, compose: compose)
     }

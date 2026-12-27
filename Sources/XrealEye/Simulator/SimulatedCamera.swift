@@ -25,18 +25,9 @@ final class SimulatedCamera {
 
     /// - Parameter viewpoint: カメラの位置と視野です。
     init(_ viewpoint: GlassesViewpoint) throws {
-        let (columns, rows) = (SimulatedCameraShaders.columns, SimulatedCameraShaders.rows)
-        let corners = (0...rows).flatMap { row in
-            (0...columns).map { column in
-                SIMD2<Float>(viewpoint.lens.direction(at: SIMD2(Double(column), Double(row)) / SIMD2(Double(columns), Double(rows))))
-            }
-        }
-        let context = try MetalContext(source: SimulatedCameraShaders.source)
-        guard let directions = context.device.makeBuffer(
-            bytes: corners, length: MemoryLayout<SIMD2<Float>>.stride * corners.count) else { throw MetalUnavailable() }
         self.viewpoint = viewpoint
-        self.directions = directions
-        self.context = context
+        context = try MetalContext(source: SimulatedCameraShaders.source)
+        directions = try context.device.makeBuffer(of: LensMesh.directions(through: viewpoint.lens).map { SIMD2<Float>($0) })
         surroundings = try context.overlay(vertex: "corner", fragment: "surroundings", format: Self.format)
         placed = try context.overlay(vertex: "corner", fragment: "placed", format: Self.format)
     }
@@ -56,7 +47,7 @@ final class SimulatedCamera {
         encoder.setVertexBuffer(directions, offset: 0, index: 0)
         encoder.setVertexBytes(&rotation, length: MemoryLayout.size(ofValue: rotation), index: 1)
         encoder.setRenderPipelineState(surroundings)
-        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: SimulatedCameraShaders.vertexCount)
+        encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: LensMesh.vertexCount)
         encoder.setRenderPipelineState(placed)
         // 遠いものから重ねます。
         for picture in pictures.sorted(by: { simd_distance($0.position, camera) > simd_distance($1.position, camera) }) {
@@ -65,7 +56,7 @@ final class SimulatedCamera {
             guard simd_dot(shape.center, shape.front) < 0 else { continue }
             encoder.setFragmentBytes(&shape, length: MemoryLayout.size(ofValue: shape), index: 0)
             encoder.setFragmentTexture(textures[picture.image], index: 0)
-            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: SimulatedCameraShaders.vertexCount)
+            encoder.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: LensMesh.vertexCount)
         }
         encoder.endEncoding()
         try commands.finish()

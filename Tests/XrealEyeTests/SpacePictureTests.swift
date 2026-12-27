@@ -1,4 +1,5 @@
 import Metal
+import simd
 import Testing
 @testable import XrealEye
 
@@ -14,9 +15,9 @@ struct SpacePictureTests {
         for _ in 0..<3 {
             let picture = try pool.picture(for: layout, pose: .front)
             used.insert(ObjectIdentifier(picture.textures[0]))
-            try compositor.compose(picture, [], on: layout.screens, for: .front, onto: screen.texture) {
-                $0.encodeWaitForEvent(blocker, value: 1)
-            }
+            let commands = try compositor.compose(picture, [], on: layout.screens, for: .front, onto: screen.texture)
+            commands.encodeWaitForEvent(blocker, value: 1)
+            commands.commit()
         }
         #expect(used.count == 3)
         blocker.signaledValue = 1
@@ -39,5 +40,18 @@ struct SpacePictureTests {
             used.mutate { $0.remove(texture) }
         }
         #expect(shared.value == 0)
+    }
+
+    @Test func 渡す姿勢が描くときの姿勢と違っても同じところを描かせる() throws {
+        let pool = SpacePicturePool(device: try SpaceCompositor.shared.get().device)
+        let layout = SpaceLayout(displayMode: .stereo, calibration: .uneven, width: 32, height: 9)
+        let picture = try pool.picture(for: layout, pose: .turned(left: 20, up: -5, tilted: 8))
+        #expect(picture.targets(for: picture.pose).map(\.viewpoint) == layout.viewpoints)
+        let pose = HeadPose.turned(left: 17, up: 3, tilted: -4)
+        let viewpoints = picture.targets(for: pose).map(\.viewpoint)
+        #expect(viewpoints.map(\.lens) == layout.viewpoints.map(\.lens))
+        for (given, expected) in zip(viewpoints, layout.viewpoints) {
+            #expect(simd_almost_equal_elements(given.transform(for: pose), expected.transform(for: picture.pose), 1e-5))
+        }
     }
 }

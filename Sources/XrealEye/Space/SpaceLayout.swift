@@ -1,7 +1,7 @@
 import Foundation
 import simd
 
-/// 画面の大きさと見せ方から決まる、1回分の画像の枚数、視点、大きさです。
+/// 画面の視点と大きさから決まる、1回分の画像の枚数、視点、大きさです。
 struct SpaceLayout: Equatable {
     /// 画面の上下左右に、余分に描く角度（rad）です。描いた後に頭が動いた分だけずらして出しても、画面の端が欠けにくくなります。
     private static let margin = 1.5 * Double.pi / 180
@@ -16,6 +16,8 @@ struct SpaceLayout: Equatable {
     let width: Int
     let height: Int
 
+    /// メガネの画面に出す画像です。
+    ///
     /// - Parameters:
     ///   - width: 画面全体の幅（画素）です。
     ///   - height: 画面の高さ（画素）です。
@@ -32,8 +34,13 @@ struct SpaceLayout: Equatable {
             screens = [calibration.leftEye, calibration.rightEye]
             screen = simd_max([whole.x / 2, whole.y], [whole.y * 16 / 9, whole.x / 2 * 9 / 16])
         }
+        self.init(screens: screens, size: screen)
+    }
+
+    /// - Parameter size: 1つの画面の大きさ（画素）です。
+    init(screens: [GlassesViewpoint], size: SIMD2<Double>) {
         // 前へ1進む間に見える幅を、何画素で描くかです。画面より粗くならないようにします。
-        let densities = screens.map { ($0.lens.focalLength * screen).max() }
+        let densities = screens.map { ($0.lens.focalLength * size).max() }
         let corners = screens.map { $0.lens.corners(widenedBy: Self.margin, upTo: Self.widestAngle) }
         let size = zip(corners, densities).map { ($0.bottomRight - $0.topLeft) * $1 }.reduce(.zero, simd_max).rounded(.up)
         self.screens = screens

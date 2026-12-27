@@ -22,10 +22,10 @@
 | 機能 | Unity版 | このパッケージ |
 | --- | --- | --- |
 | [RGBカメラの画像の取得](https://docs.xreal.com/Camera/Access%20RGB%20Camera) | YUV_420_888の画像を、Y・U・Vのテクスチャとして取得します。 | 使えます。BGRAの `CVPixelBuffer` を ``EyeStreamClient`` から受け取ります。 |
-| [録画](https://docs.xreal.com/Camera/Access%20RGB%20Camera) | カメラの映像、仮想の映像、または両方の合成を、3段階の解像度で録画します。アプリの音声とマイクの音声、片側または両側の撮影、緑の背景も選べます。 | 使えます。受信中の映像を、3段階の大きさの動画に書き込みます（<doc:RecordingVideo>）。重ねる仮想の映像と、加える音声は、利用側で用意します。片側と両側の選択はありません。 |
+| [録画](https://docs.xreal.com/Camera/Access%20RGB%20Camera) | カメラの映像、仮想の映像、または両方の合成を、3段階の解像度で録画します。アプリの音声とマイクの音声、片側または両側の撮影、緑の背景も選べます。 | 使えます。受信中の映像を、3段階の大きさの動画に書き込みます（<doc:RecordingVideo>）。メガネに出しているものは ``FirstPersonComposer`` で重ねます（<doc:RecordingFirstPersonView>）。ほかの仮想の映像と、加える音声は、利用側で用意します。片側と両側の選択はありません。 |
 | [カメラに合わせた位置合わせ](https://docs.xreal.com/Camera/Recorder) | カメラの内部・外部パラメーターを使い、仮想の物体を現実の映像に重ねます。 | 使えます。``GlassesControl/calibration()`` で、カメラと左右の目の位置、向き、視野を読み取り、重ねる位置を計算します（<doc:AligningWithCamera>）。描画は利用側で行います。 |
 | [写真の撮影](https://docs.xreal.com/Sample%20Code) | カメラの映像を写真として保存します。 | 使えます。受信中のコマを、写真のデータにします（<doc:TakingPhotos>）。写真アプリなどへの保存は、利用側で行います。 |
-| [一人称映像の録画と配信](https://docs.xreal.com/Tools/First%20Person%20View) | 装着者から見た映像を録画し、同じネットワークのPCへ配信します。 | 使えません。 |
+| [一人称映像の録画と配信](https://docs.xreal.com/Tools/First%20Person%20View) | 装着者から見た映像を録画し、同じネットワークのPCへ配信します。 | 一部を使えます。``FirstPersonComposer`` が、メガネに出している3Dの物体と板をカメラの映像に重ね、動画に残します（<doc:RecordingFirstPersonView>）。配信はできません。 |
 | [プレビュー](https://docs.xreal.com/Camera/Access%20RGB%20Camera) | 録画する映像を、その場で確認します。開発中の確認に使います。 | 使えます。受信中の映像を ``EyePreview`` で表示します。 |
 
 カメラの対象は、Unity版もこのパッケージも、Oneシリーズに取り付けるEyeです。このパッケージは、そのうち1Sだけを対象とします。

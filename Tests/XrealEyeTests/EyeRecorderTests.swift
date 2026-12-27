@@ -388,6 +388,14 @@ struct EyeRecorderTests {
         #expect(await recorder.finishFailure() == error)
     }
 
+    @Test func 画像を作る処理が投げると録画をやめてその理由を返す() async throws {
+        let file = TemporaryFile()
+        let recorder = try EyeRecorder(to: file.url, resolution: .low) { _, _ in throw FirstPersonComposerError.cameraMissing }
+        await recorder.appendAndWait(try TestPicture.split(), at: Self.start)
+        #expect(await recorder.finishFailure() == .writingFailed(FirstPersonComposerError.cameraMissing as NSError))
+        #expect(!file.exists)
+    }
+
     @Test func 書き込めなくなったまま手放すと理由をログに出しファイルを残さない() async throws {
         let log = PackageLog("EyeRecorder")
         let file = TemporaryFile()

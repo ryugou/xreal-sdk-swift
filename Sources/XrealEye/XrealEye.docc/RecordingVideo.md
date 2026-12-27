@@ -129,7 +129,7 @@ let recorder = try EyeRecorder(client, to: url) { camera, _ in
 }
 ```
 
-`overlay` は、重ねる `CIImage` です。受け取った画像を使わずに返すと、仮想の映像だけの動画になります。現実の場所に合わせて重ねる方法は <doc:AligningWithCamera> に記載します。
+`overlay` は、重ねる `CIImage` です。受け取った画像を使わずに返すと、仮想の映像だけの動画になります。メガネに出しているものを重ねる方法は <doc:RecordingFirstPersonView> に、ほかのものを現実の場所に合わせて重ねる方法は <doc:AligningWithCamera> に記載します。
 
 ## 動画の内容
 
@@ -145,7 +145,7 @@ let recorder = try EyeRecorder(client, to: url) { camera, _ in
 
 ## 録画に失敗したとき
 
-始められなかった理由は ``EyeRecorder/init(_:to:resolution:includesAudio:compose:)`` が、途中で書き込めなくなった理由は ``EyeRecorder/finish()`` が、``EyeRecordingError`` で返します。`compose` で作った画像を描けないときも、そこで書き込みをやめ、``EyeRecorder/finish()`` が理由を返します。
+始められなかった理由は ``EyeRecorder/init(_:to:resolution:includesAudio:compose:)`` が、途中で書き込めなくなった理由は ``EyeRecorder/finish()`` が、``EyeRecordingError`` で返します。`compose` が誤りを投げたときと、返した画像を描けないときも、そこで書き込みをやめ、``EyeRecorder/finish()`` が理由を返します。
 
 途中で書き込めなくなったファイルは再生できないため、``EyeRecorder`` が消します。消せなかったときは、両方の理由を付けた ``EyeRecordingError/unfinishedFileRemains(writing:removal:)`` を返すので、``EyeRecorder/url`` のファイルを利用側で消してください。
 

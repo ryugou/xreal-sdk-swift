@@ -12,9 +12,7 @@ enum Scenery {
     ///
     /// - Parameter eye: 左目と、両目に同じ画面を見せるときは0、右目は1です。
     static func color(at place: SIMD2<Double>, through viewpoint: GlassesViewpoint, for pose: HeadPose, eye: Int) -> PixelColor {
-        let seen = (place - viewpoint.lens.center) / viewpoint.lens.focalLength
-        let ray = simd_normalize(SIMD3(Float(seen.x), Float(-seen.y), -1))
-        let direction = (pose.orientation * viewpoint.orientation).act(ray)
+        let direction = viewpoint.direction(toward: (place - viewpoint.lens.center) / viewpoint.lens.focalLength, for: pose)
         func level(_ angle: Float) -> UInt8 { UInt8(min(max(128 + angle * 250, 40), 215)) }
         return PixelColor(
             red: level(atan2(direction.x, -direction.z)), green: level(asin(direction.y)), blue: eye == 0 ? 80 : 200)
@@ -81,6 +79,13 @@ enum Scenery {
         let point = drawing.lens.center + drawing.lens.focalLength
             * SIMD2(Double(direction.x), Double(-direction.y)) / Double(-direction.z)
         return point * layout.size
+    }
+}
+
+extension GlassesViewpoint {
+    /// 前へ1進む間に、右と下へこれだけ進む方向です。正面を基準にした座標で表します。長さは1です。
+    func direction(toward seen: SIMD2<Double>, for pose: HeadPose) -> SIMD3<Float> {
+        (pose.orientation * orientation).act(simd_normalize([Float(seen.x), Float(-seen.y), -1]))
     }
 }
 

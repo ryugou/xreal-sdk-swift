@@ -19,6 +19,7 @@ iOSアプリで、XREAL 1Sに取り付けたXREAL Eyeのカラー映像と、頭
 - 受信中の映像を表示する、SwiftUIの部品があります。
 - 受信中のコマを、撮影の日時の入った写真にします。
 - 受信中の映像を、音声や重ねた画像と一緒に動画へ録画できます。
+- メガネに出しているものをカメラの映像に重ね、使う人に見えている様子を録画できます。
 - 頭の向きを追い、いつでも正面を合わせ直せます。
 - カメラと左右の目の位置と視野を読み取り、現実の場所に合わせて物体を重ねられます。
 - 頭の正面にあるものを、見続けて選べます。
@@ -70,6 +71,9 @@ iOSアプリで、XREAL 1Sに取り付けたXREAL Eyeのカラー映像と、頭
 - ``EyeRecorder``
 - ``EyeRecordingResolution``
 - ``EyeRecordingError``
+- <doc:RecordingFirstPersonView>
+- ``FirstPersonComposer``
+- ``FirstPersonComposerError``
 
 ### 表示
 

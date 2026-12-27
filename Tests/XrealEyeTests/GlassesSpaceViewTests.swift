@@ -1,3 +1,4 @@
+import CoreImage
 import QuartzCore
 import SwiftUI
 import Testing
@@ -103,6 +104,33 @@ struct GlassesSpaceViewTests {
         let host = ViewHost(GlassesSpaceView(tracker: HeadTracker { _ in }, panels: [panel]))
         #expect(await waitUntil { !times.value.isEmpty })
         #expect(try #require(host.layer(CAMetalLayer.self)).pixelFormat == SpaceCompositor.screenFormat)
+    }
+
+    @Test func 映像を撮影したときの頭の向きで重ねられる() async throws {
+        let sensor = MockMotionSensor()
+        try await sensor.start()
+        // 値が届かなくなっても、途切れたとはみなしません。
+        let timing = EyeHarness.timing { $0.stallTimeout = 600 }
+        let tracker = HeadTracker(endpoint: try sensor.endpoint(), timing: timing, mode: .threeDoF) { _ in }
+        tracker.start()
+        defer { tracker.stop() }
+        let panel = try GlassesPanel(position: [-0.45, 0.1, -1], width: 0.03, picture: TestPicture.split(right: .red))
+        let composer = FirstPersonComposer()
+        let host = ViewHost(GlassesSpaceView(tracker: tracker, panels: [panel]).captured(by: composer))
+        let picture = try TestPicture.blank(width: 320, height: 180)
+        let image = CIImage(cvPixelBuffer: picture)
+        #expect(await waitUntil { (try? composer.compose(image, EyeFrame(picture))).map { $0 !== image } ?? false })
+        // 0.5秒で約29度回る途中の、約14度のところで撮影します。
+        let start = sensor.turn([0, 1, 0], for: 0.5)
+        let frame = EyeFrame(picture, capturedAt: start + 250_000_000)
+        #expect(await waitUntil { (tracker.pose()?.orientation.angle(to: HeadPose.front.orientation) ?? 0) > 25 })
+        let pose = try #require(tracker.pose(for: frame))
+        #expect(abs(pose.orientation.angle(to: HeadPose.front.orientation) - 14.3) < 1)
+        let shot = try TestTexture(drawing: composer.compose(image, frame))
+        let expected = try #require(GlassesCalibration.typicalCamera.point(of: panel.position, for: pose))
+        let error = await shot.offset(from: expected, weights: [1, 0, -1])
+        #expect(error < 0.2, "ずれ\(error)画素")
+        #expect(host.layer(CAMetalLayer.self) != nil)
     }
 
     @Test func 描く用意ができなければ理由をログに出し何も置かない() async throws {

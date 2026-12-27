@@ -19,6 +19,8 @@ final class MockMotionSensor: @unchecked Sendable {
     private var connection: NWConnection?
     private var timer: DispatchSourceTimer?
     private var silent = false
+    /// メガネの時計でこの時刻になったら、値を送るのをやめます。
+    private var silentTime: UInt64?
     private var accepted = 0
     private var received = 0
 
@@ -52,6 +54,17 @@ final class MockMotionSensor: @unchecked Sendable {
     /// 頭をこの角速度で回し続けます。
     func turn(_ angularVelocity: SIMD3<Double>) {
         queue.sync { self.angularVelocity = angularVelocity }
+    }
+
+    /// 頭をこの角速度で `duration` 秒だけ回し、接続を保ったまま、値を送るのをやめます。長さはメガネの時計で測るので、遅れて動く環境でも、同じ動きになります。
+    ///
+    /// - Returns: 回し始める時刻です。
+    func turn(_ angularVelocity: SIMD3<Double>, for duration: Double) -> UInt64 {
+        queue.sync {
+            self.angularVelocity = angularVelocity
+            silentTime = head.timestamp + UInt64(duration * 1e9)
+            return head.timestamp
+        }
     }
 
     /// 接続を保ったまま、値を送るのをやめるか、再び送ります。
@@ -100,6 +113,7 @@ final class MockMotionSensor: @unchecked Sendable {
         var data = samples.reduce(into: Data()) { $0 += $1.message.encoded }
         data += MotionSample.magneticMessage(timestamp: head.timestamp).encoded
         connection.send(content: data, completion: .idempotent)
+        if let silentTime, head.timestamp >= silentTime { silent = true }
     }
 
     private func drop() {

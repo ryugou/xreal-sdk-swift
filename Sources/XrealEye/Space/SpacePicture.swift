@@ -1,5 +1,6 @@
 import Foundation
 import Metal
+import simd
 
 /// 目ごとの画像を描くテクスチャです。使う処理がすべて終わると、次の画像のために返します。
 final class SpacePicture: @unchecked Sendable {
@@ -18,6 +19,23 @@ final class SpacePicture: @unchecked Sendable {
 
     deinit {
         pool.recycle(textures)
+    }
+
+    /// 描く処理に渡す、画像の視点と描く先です。
+    ///
+    /// - Parameter pose: 描く処理に渡す、頭の姿勢です。この画像の姿勢と違うときは、同じ場所と向きで描けるように、視点を合わせます。
+    func targets(for pose: HeadPose) -> [GlassesSpaceFrame.Target] {
+        let turn = pose.orientation.inverse * self.pose.orientation
+        return zip(layout.viewpoints, textures).map { viewpoint, texture in
+            GlassesSpaceFrame.Target(viewpoint: pose == self.pose ? viewpoint : viewpoint.turned(by: turn), texture: texture)
+        }
+    }
+}
+
+extension GlassesViewpoint {
+    /// 頭の中心のまわりに回した視点です。
+    fileprivate func turned(by turn: simd_quatf) -> GlassesViewpoint {
+        GlassesViewpoint(position: turn.act(position), orientation: turn * orientation, lens: lens)
     }
 }
 

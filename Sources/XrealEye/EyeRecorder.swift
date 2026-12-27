@@ -28,7 +28,7 @@ public enum EyeRecordingError: Error, Equatable, Sendable {
     case cannotStart(NSError)
     /// コマを1枚も書き込まないまま終えました。ファイルは残りません。
     case noFrames
-    /// 途中で書き込めなくなりました。空き容量が足りないとき、録画中にアプリが背面に移ったとき、書き込む画像を作れなかったときに起きます。ファイルは残りません。
+    /// 途中で書き込めなくなりました。空き容量が足りないとき、録画中にアプリが背面に移ったとき、書き込む画像を作れなかったときに起きます。画像を作る `compose` が投げたときは、その理由です。ファイルは残りません。
     case writingFailed(NSError)
     /// 途中で書き込めなくなり、途中までのファイルも消せませんでした。``EyeRecorder/url`` に、再生できないファイルが残っています。書き込めなくなった理由と、消せなかった理由が付きます。
     case unfinishedFileRemains(writing: NSError, removal: NSError)
@@ -56,7 +56,7 @@ public final class EyeRecorder: @unchecked Sendable {
     public let url: URL
 
     private let size: CGSize
-    private let compose: (@Sendable (CIImage, EyeFrame) -> CIImage)?
+    private let compose: (@Sendable (CIImage, EyeFrame) throws -> CIImage)?
     private let sounds = EyeSoundConverter()
     private let lock = NSLock()
     /// `lock` で守ります。
@@ -90,10 +90,10 @@ public final class EyeRecorder: @unchecked Sendable {
     ///   - url: 作るファイルの場所です。すでにファイルかリンクがあるときは、触れずに ``EyeRecordingError/cannotStart(_:)`` を投げます。
     ///   - resolution: 動画の大きさです。縦横の比が違うコマは、全体を収めて余白を黒にします。
     ///   - includesAudio: 音声も書き込むかどうかです。書き込むときは、``append(_:at:)`` で音声を渡します。
-    ///   - compose: 書き込む画像を、コマごとに作ります。仮想の映像を重ねるときに使います。映像の画像と、そのコマを受け取ります。映像と同じ範囲を書き込みます。録画のためのキューから順に呼びます。
+    ///   - compose: 書き込む画像を、コマごとに作ります。仮想の映像を重ねるときに使います。映像の画像と、そのコマを受け取ります。映像と同じ範囲を書き込みます。録画のためのキューから順に呼びます。投げると録画をやめ、``finish()`` が ``EyeRecordingError/writingFailed(_:)`` で理由を返します。
     public init(
         _ client: EyeStreamClient, to url: URL, resolution: EyeRecordingResolution = .high, includesAudio: Bool = false,
-        compose: (@Sendable (CIImage, EyeFrame) -> CIImage)? = nil
+        compose: (@Sendable (CIImage, EyeFrame) throws -> CIImage)? = nil
     ) throws(EyeRecordingError) {
         guard url.isFileURL else { throw .invalidURL(url) }
         self.url = url
@@ -248,7 +248,7 @@ public final class EyeRecorder: @unchecked Sendable {
         let output = try buffers.buffer(width: Int(size.width), height: Int(size.height))
         let bounds = CGRect(origin: .zero, size: size)
         let area = AVMakeRect(aspectRatio: camera.extent.size, insideRect: bounds)
-        let fitted = (compose?(camera, frame) ?? camera).cropped(to: camera.extent)
+        let fitted = (try compose?(camera, frame) ?? camera).cropped(to: camera.extent)
             .transformed(by: CGAffineTransform(
                 a: area.width / camera.extent.width, b: 0, c: 0, d: area.height / camera.extent.height,
                 tx: area.minX, ty: area.minY))

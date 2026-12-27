@@ -22,8 +22,8 @@ public struct GlassesSpaceView: View {
         panels: [GlassesPanel] = [], draw: (@MainActor (GlassesSpaceFrame) async -> Void)? = nil
     ) {
         content = SpaceContent(
-            calibration: calibration, displayMode: displayMode, pose: { tracker.pose(predicting: $0) }, panels: panels,
-            draw: draw)
+            calibration: calibration, displayMode: displayMode, pose: { tracker.pose(predicting: $0) },
+            capturePose: { tracker.pose(at: $0) }, panels: panels, draw: draw)
     }
 
     public var body: some View {
@@ -34,6 +34,15 @@ public struct GlassesSpaceView: View {
     public func pointer(_ pointer: GlassesPointer) -> GlassesSpaceView {
         var view = self
         view.content.pointer = pointer
+        return view
+    }
+
+    /// 出しているものを、カメラの映像にも重ねられるようにします。
+    ///
+    /// カメラの位置と視野には、部品に渡した校正値の ``GlassesCalibration/camera`` を使います。1つの ``FirstPersonComposer`` は、1つの部品に付けます。重ねている間だけ、カメラの視点の描く先が、``GlassesSpaceFrame/targets`` の最後に加わります。
+    public func captured(by composer: FirstPersonComposer) -> GlassesSpaceView {
+        var view = self
+        view.content.composer = composer
         return view
     }
 

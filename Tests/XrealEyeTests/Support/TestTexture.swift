@@ -1,7 +1,9 @@
 import CoreGraphics
+import CoreImage
 import CoreVideo
 import Foundation
 import Metal
+import simd
 import Testing
 @testable import XrealEye
 
@@ -40,6 +42,23 @@ struct TestTexture: @unchecked Sendable {
 
     init(_ texture: any MTLTexture) {
         self.texture = texture
+    }
+
+    private static let context = CIContext()
+
+    /// Core Imageの画像を、画面に出す色で描いた結果です。
+    init(drawing image: CIImage) throws {
+        let (width, height) = (Int(image.extent.width), Int(image.extent.height))
+        let picture = try TestPicture.blank(width: width, height: height)
+        // 原点から離れた画像も、左下を原点に合わせて描きます。
+        let moved = image.transformed(by: CGAffineTransform(translationX: -image.extent.minX, y: -image.extent.minY))
+        Self.context.render(moved, to: picture, bounds: moved.extent, colorSpace: CGColorSpace(name: CGColorSpace.sRGB))
+        try self.init(width: width, height: height, pixelFormat: .bgra8Unorm)
+        CVPixelBufferLockBaseAddress(picture, .readOnly)
+        defer { CVPixelBufferUnlockBaseAddress(picture, .readOnly) }
+        texture.replace(
+            region: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0,
+            withBytes: try #require(CVPixelBufferGetBaseAddress(picture)), bytesPerRow: CVPixelBufferGetBytesPerRow(picture))
     }
 
     func color(x: Int, y: Int) -> PixelColor {
@@ -94,6 +113,26 @@ struct TestTexture: @unchecked Sendable {
                 count += 1
             }
             return count > 0 ? CGPoint(x: sum.x / count, y: sum.y / count) : nil
+        }
+    }
+
+    /// 黒い背景に重ねたものの中心が、あるはずの位置から何画素ずれているかです。
+    ///
+    /// 端の画素は薄く重なるので、色の濃さの分だけ数えて、1画素より細かく求めます。何も重なっていなければ、数でない値です。
+    ///
+    /// - Parameters:
+    ///   - point: あるはずの位置です。左下を(0, 0)、右上を(1, 1)とします。
+    ///   - weights: 濃さを求めるときに、赤、緑、青の値に掛ける数です。
+    func offset(from point: CGPoint, weights: SIMD3<Double>) async -> Double {
+        await PixelWork.checking.run { [self] in
+            var (sum, total) = (SIMD2<Double>.zero, 0.0)
+            for (index, pixel) in colors.enumerated() {
+                let (y, x) = index.quotientAndRemainder(dividingBy: texture.width)
+                let share = max(0, simd_dot(weights, [Double(pixel.red), Double(pixel.green), Double(pixel.blue)]))
+                sum += share * [Double(x) + 0.5, Double(y) + 0.5]
+                total += share
+            }
+            return simd_distance(sum / total, [point.x * Double(texture.width), (1 - point.y) * Double(texture.height)])
         }
     }
 

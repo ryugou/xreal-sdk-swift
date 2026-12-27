@@ -63,7 +63,12 @@ public final class HeadTracker: @unchecked Sendable {
     ///
     /// 映像は撮影から遅れて届くため、いまの姿勢とは違います。追跡していない間と途切れている間、撮影から約2秒を過ぎたコマでは `nil` です。追い方と正面は、いまのものを使います。
     public func pose(for frame: EyeFrame) -> HeadPose? {
-        state.pose(at: frame.capturedAt)
+        pose(at: frame.capturedAt)
+    }
+
+    /// メガネの時計（ナノ秒）での、この時刻の頭の姿勢です。
+    func pose(at timestamp: UInt64) -> HeadPose? {
+        state.pose(at: timestamp)
     }
 
     /// センサーの最後の値から何秒後の姿勢を求めるかです。`interval` が有限の数でなければ `nil` です。
