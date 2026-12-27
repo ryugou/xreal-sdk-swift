@@ -164,10 +164,10 @@ extension PlanePose {
 
     /// 正面を基準にした場所と向きを、この視点から見たものに直します。
     init(position: SIMD3<Float>, orientation: simd_quatf, from viewpoint: GlassesViewpoint, for head: HeadPose) {
-        let (origin, sight) = Self.sight(of: viewpoint, for: head)
+        let sight = CameraSight(of: viewpoint, for: head)
         self.init(
-            position: sight.inverse.act(SIMD3(position) - origin),
-            orientation: sight.inverse * simd_quatd(orientation) * Self.flip)
+            position: sight.seen(at: SIMD3(position)),
+            orientation: sight.rotation.inverse * simd_quatd(orientation) * Self.flip)
     }
 
     /// 正面を基準にした場所と向きです。
@@ -176,13 +176,8 @@ extension PlanePose {
     ///   - viewpoint: 見ていたカメラです。
     ///   - head: 見たときの頭の姿勢です。
     func placed(from viewpoint: GlassesViewpoint, for head: HeadPose) -> (position: SIMD3<Float>, orientation: simd_quatf) {
-        let (origin, sight) = Self.sight(of: viewpoint, for: head)
-        let turned = (sight * orientation * Self.flip.inverse).normalized
-        return (SIMD3(origin + sight.act(position)), simd_quatf(turned))
-    }
-
-    /// 視点の場所と、視点の座標を正面の座標に直す回転です。
-    private static func sight(of viewpoint: GlassesViewpoint, for head: HeadPose) -> (SIMD3<Double>, simd_quatd) {
-        (SIMD3(head.orientation.act(viewpoint.position)), simd_quatd(viewpoint.facing(head)) * flip)
+        let sight = CameraSight(of: viewpoint, for: head)
+        let turned = (sight.rotation * orientation * Self.flip.inverse).normalized
+        return (SIMD3(sight.place(at: position)), simd_quatf(turned))
     }
 }

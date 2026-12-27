@@ -46,7 +46,7 @@
 
 | 機能 | Unity版 | このパッケージ |
 | --- | --- | --- |
-| [ハンドトラッキング](https://docs.xreal.com/Input%20and%20Interactions/Hand%20Tracking) | 両手の[26か所の関節](https://docs.xreal.com/Release%20Note/XREAL%20SDK%203.0.0)を追跡し、手で操作します。 | 使えません。 |
+| [ハンドトラッキング](https://docs.xreal.com/Input%20and%20Interactions/Hand%20Tracking) | 両手の[26か所の関節](https://docs.xreal.com/Release%20Note/XREAL%20SDK%203.0.0)を追跡し、手で操作します。 | 一部を使えます。``HandTracker`` が、両手の26か所の関節とつまむ動きを求めます。``GlassesPointer`` と組み合わせて、手で指した板のボタンを押します（<doc:TrackingHands>）。指で触れて押す操作と、手の見た目の3Dモデルはありません。 |
 | [スマートフォンのコントローラー](https://docs.xreal.com/Input%20and%20Interactions/Controller) | スマートフォンを3DoFのコントローラーとして使い、画面の操作部品も変更します。 | 使えます。``PhoneTracker`` がiPhoneの向きを追い、``GlassesPointer`` が指した先に印を出して、板のボタンを押します（<doc:PointingWithPhone>）。画面の操作部品は、利用側で作ります。 |
 | [視線の入力](https://docs.xreal.com/Input%20and%20Interactions/Gaze) | 視線の先にある画面の部品や物体を選びます。 | 使えます。頭の正面にあるものを見続けると、``GazeSelector`` が選ばれたものを返します。 |
 | [状態の通知](https://docs.xreal.com/Input%20and%20Interactions/Notification%20popup) | 電池の残量、温度、追跡の状態、システムのエラーを表示します。 | 使えます。``GlassesNoticeList`` で、接続の途切れと、iPhoneの電池と温度の問題を画面に出します（<doc:ShowingNotices>）。文言は利用側で用意します。 |

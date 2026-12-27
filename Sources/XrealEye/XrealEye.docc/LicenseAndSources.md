@@ -28,6 +28,9 @@
 | [one-xr](https://github.com/Skarian/one-xr/tree/c7b000444cacc23090a71867e46cebc549205dd5) | 制御の要求と応答の形、要求の番号と値、ボタンの知らせの形と番号 | MIT（Copyright © 2026 Neil Skaria） |
 | [xr-tools](https://github.com/0xcaff/xr-tools/tree/0b387d6f002af3bd115c4085d1e8abdad8722361) | 校正値の欄と意味 | MIT（Copyright © 2025-2026 Martin Charles） |
 | [XREAL-1S_Eye-Capture-android](https://github.com/SyameimaruKoa/XREAL-1S_Eye-Capture-android/tree/6aa389ce35f9711929499088d2f006980b46f5a3) | カラー映像の撮影した時刻の位置、解像度ごとに写る範囲 | 表示がありません |
+| [Mathematical Relations between the Lengths of the Metacarpal Bones and Phalanges](https://www.jstage.jst.go.jp/article/tjem/185/3/185_3_209/_article) | 手の骨の長さの平均 | 論文です |
+| [OpenHands: An Open-Source Statistical Shape Model of the Finger Bones](https://doi.org/10.1007/s10439-024-03560-7) | 指の関節のすき間の平均 | CC BY（© The Author(s) 2024） |
+| [AIST日本人の手の寸法データ](https://www.airc.aist.go.jp/dhrt/hand/data/list.html) | 手首から中指の先までの長さの平均 | 産業技術総合研究所のデータベースです |
 | [XREAL SDKの公式文書](https://docs.xreal.com/) | カメラの取得と頭の動きの追い方の考え方、対応するメガネ、機能差 | XREAL社の文書です |
 | [XREALのメガネの説明](https://tutorials.xreal.com/docs/glasses/one-series/) | ボタンの名前と動作、メガネのメニューの項目、自動の休止 | XREAL社の文書です |
 
