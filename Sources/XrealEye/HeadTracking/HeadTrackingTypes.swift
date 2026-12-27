@@ -1,4 +1,3 @@
-import Network
 import simd
 
 /// 頭の動きへの追い方です。
@@ -21,22 +20,6 @@ public enum HeadTrackingPhase: Equatable, Sendable {
     case tracking
     /// 値が途切れています。追跡を止めるまで自動で接続し直し、値が届くと ``tracking`` に変わります。
     case interrupted(GlassesInterruption)
-}
-
-/// メガネから値が届かなくなった理由です。
-public enum GlassesInterruption: Error, Equatable, Sendable {
-    /// この機器の有線インターフェイスを調べられませんでした。値はOSのエラー番号です。
-    case interfaceLookupFailed(errno: Int32)
-    /// 1Sとつながる有線アドレスが見つかりません。ケーブルが外れているときなどに起きます。
-    case glassesNotFound
-    /// メガネとの接続に失敗しました。
-    case connectionFailed(EyeLink, EyeConnectionFailure)
-    /// メガネとの接続が切れました。OSがエラーを報告したときだけ値が入ります。
-    case disconnected(NWError?)
-    /// 接続していますが、読める値が届きません。
-    case noData
-    /// 上限を超える長さのメッセージが届き、続きを読めなくなりました。
-    case messageTooLong(kind: UInt16, length: Int, limit: Int)
 }
 
 /// 頭の姿勢です。

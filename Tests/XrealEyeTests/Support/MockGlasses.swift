@@ -3,7 +3,7 @@ import Network
 @testable import XrealEye
 
 /// 試験用の模擬メガネです。この機器自身（127.0.0.1）でだけ待ち受け、Eyeと同じ形で映像の開始・停止に応え、試験用のHEVCを送ります。
-/// まねるのは、公開資料で確かめられている振る舞い（開始・停止の応答、最初のパラメータの組、制御の接続への自発の通知）だけです。
+/// まねるのは、公開資料で確かめられている振る舞い（開始・停止の応答、最初のパラメータの組、情報の読み取りと設定の変更、制御の接続への自発の通知）だけです。
 /// 実機で動くことの代わりにはなりません。
 final class MockGlasses: @unchecked Sendable {
     enum StartReply: Sendable, Equatable {
@@ -26,6 +26,16 @@ final class MockGlasses: @unchecked Sendable {
         case ignore
     }
 
+    /// 情報の読み取りと設定の変更への応え方です。
+    enum SettingReply: Sendable, Equatable {
+        case answer
+        case reject(status: UInt8)
+        /// 読めない本体を返します。
+        case unreadable
+        /// 応答しません。差した直後の1Sも、接続だけを受け付けて応答しません。
+        case silent
+    }
+
     enum Delivery: Sendable, Equatable {
         /// 1メッセージを1回で書きます。
         case whole
@@ -38,6 +48,11 @@ final class MockGlasses: @unchecked Sendable {
     struct Behavior: Sendable, Equatable {
         var startReply: StartReply = .accept
         var stopReply: StopReply = .accept
+        var settingReply: SettingReply = .answer
+        /// この種類の設定の要求にだけ、応答しません。
+        var unansweredKinds: Set<UInt16> = []
+        /// 設定の要求が届いてから応えるまでの間です。
+        var settingDelay: TimeInterval = 0
         var delivery: Delivery = .whole
         var frameInterval: TimeInterval = 1.0 / 30
         /// 開始を受け付けてから最初のコマを送るまでの間です。
@@ -57,7 +72,7 @@ final class MockGlasses: @unchecked Sendable {
         let body: [UInt8]
     }
 
-    /// 自発の通知の種類です。公開資料で、制御の接続に届くと報告されています。
+    /// 温度の知らせの種類です。
     private static let unsolicitedKind: UInt16 = 0x278A
     /// 上限を超える長さです。
     static let corruptLength: UInt32 = 0xFFFF_FFF0
@@ -76,6 +91,10 @@ final class MockGlasses: @unchecked Sendable {
     private var connections: [NWConnection] = []
     private var controlConnections: [NWConnection] = []
     private var log: [Command] = []
+    private var device = MockGlassesSettings()
+    /// 届いて、まだ応えていない設定の要求の数です。
+    private var unanswered = 0
+    private var mostUnanswered = 0
     private var videoAccepted = 0
     private var controlAccepted = 0
     private var streaming = false
@@ -124,6 +143,17 @@ final class MockGlasses: @unchecked Sendable {
         }
     }
 
+    /// 制御の待ち受けと接続だけを閉じます。
+    func suspendControl() {
+        queue.sync { control.close() }
+        dropControlConnections()
+    }
+
+    /// `suspendControl()` で閉じた制御を、同じポートで待ち受け直します。
+    func resumeControl() async throws {
+        try await control.open()
+    }
+
     /// `pauseAfterFrames` で止めた映像を、同じ接続のまま送り直します。
     func resumeVideo() {
         queue.sync { held = false }
@@ -137,6 +167,29 @@ final class MockGlasses: @unchecked Sendable {
         }
     }
 
+    /// つながっている制御の接続へ、メガネが自分から送る知らせのように、取引番号のないメッセージを送ります。
+    func notify(_ kind: UInt16, _ payload: [UInt8]) {
+        queue.sync { sendToControl(EyeMessage(kind: kind, payload: Data(payload)).encoded) }
+    }
+
+    /// 上限を超える長さの見出しを、制御の接続へ送ります。
+    func corruptControl() {
+        queue.sync { sendToControl(Self.corruptHeader(kind: Self.unsolicitedKind)) }
+    }
+
+    private func sendToControl(_ data: Data) {
+        controlConnections.forEach { $0.send(content: data, completion: .idempotent) }
+    }
+
+    var settings: MockGlassesSettings {
+        get { queue.sync { device } }
+        set { queue.sync { device = newValue } }
+    }
+
+    /// 同時に応答を待たせた、設定の要求の最大の数です。
+    var maxUnansweredSettings: Int { queue.sync { mostUnanswered } }
+    /// いま開いている制御の接続の数です。
+    var openControlConnectionCount: Int { queue.sync { controlConnections.count } }
     var commands: [Command] { queue.sync { log } }
     var commandKinds: [UInt16] { queue.sync { log.map(\.kind) } }
     var videoConnectionCount: Int { queue.sync { videoAccepted } }
@@ -180,6 +233,7 @@ final class MockGlasses: @unchecked Sendable {
                 for message in messages { handle(message, on: connection) }
             case .ended:
                 connection.cancel()
+                controlConnections.removeAll { $0 === connection }
             }
         }.start()
     }
@@ -188,16 +242,17 @@ final class MockGlasses: @unchecked Sendable {
         let bytes = [UInt8](message.payload)
         guard bytes.count >= EyeProtocol.transactionLength else { return }
         let transaction = EyeMessageFramer.bigEndianUInt32(bytes, at: 0)
-        log.append(Command(kind: message.kind, transaction: transaction, body: Array(bytes[EyeProtocol.transactionLength...])))
+        let command = Command(kind: message.kind, transaction: transaction, body: Array(bytes[EyeProtocol.transactionLength...]))
+        log.append(command)
         switch message.kind {
-        case EyeCommand.startStream.rawValue: answerStart(transaction, on: connection)
-        case EyeCommand.stopStream.rawValue: answerStop(transaction, on: connection)
-        default: break  // 未知の番号には応えません。
+        case EyeCommand.startStream.kind: answerStart(transaction, on: connection)
+        case EyeCommand.stopStream.kind: answerStop(transaction, on: connection)
+        default: answerSetting(command, on: connection)
         }
     }
 
     private func answerStart(_ transaction: UInt32, on connection: NWConnection) {
-        let kind = EyeCommand.startStream.rawValue
+        let kind = EyeCommand.startStream.kind
         switch behavior.startReply {
         case .accept:
             connection.send(content: Self.reply(kind: kind, transaction: transaction, status: nil), completion: .idempotent)
@@ -215,7 +270,7 @@ final class MockGlasses: @unchecked Sendable {
     }
 
     private func answerStop(_ transaction: UInt32, on connection: NWConnection) {
-        let kind = EyeCommand.stopStream.rawValue
+        let kind = EyeCommand.stopStream.kind
         switch behavior.stopReply {
         case .accept:
             stopStreaming()
@@ -229,10 +284,32 @@ final class MockGlasses: @unchecked Sendable {
         }
     }
 
-    /// 応答です。取引番号の後ろに `22 00`、拒むときは `22 02 08 <状態>` を付けます。取引番号は、1Sと同じく最上位ビットを落として返します。
+    /// 情報の読み取りと設定の変更に応えます。動作が記録されていない要求には応えません。
+    private func answerSetting(_ command: Command, on connection: NWConnection) {
+        unanswered += 1
+        mostUnanswered = max(mostUnanswered, unanswered)
+        queue.asyncAfter(deadline: .now() + behavior.settingDelay) { [self] in
+            unanswered -= 1
+            let body: [UInt8]? = switch behavior.settingReply {
+            case .answer: device.answer(kind: command.kind, body: command.body)
+            case .reject(let status): [0x22, 0x02, 0x08, status]
+            case .unreadable: [0x22, 0x05]
+            case .silent: nil
+            }
+            guard let body, !behavior.unansweredKinds.contains(command.kind) else { return }
+            let reply = Self.reply(kind: command.kind, transaction: command.transaction, body: body)
+            connection.send(content: reply, completion: .idempotent)
+        }
+    }
+
+    /// 開始と停止の応答です。`22 00`、拒むときは `22 02 08 <状態>` を付けます。
     private static func reply(kind: UInt16, transaction: UInt32, status: UInt8?) -> Data {
-        var payload = bigEndian(transaction & ~EyeProtocol.transactionFlag)
-        payload.append(contentsOf: status.map { [0x22, 0x02, 0x08, $0] } ?? [0x22, 0x00])
+        reply(kind: kind, transaction: transaction, body: status.map { [0x22, 0x02, 0x08, $0] } ?? [0x22, 0x00])
+    }
+
+    /// 取引番号の後ろに本体を付けます。取引番号は、1Sと同じく最上位ビットを落として返します。
+    private static func reply(kind: UInt16, transaction: UInt32, body: [UInt8]) -> Data {
+        let payload = bigEndian(transaction & ~EyeProtocol.transactionFlag) + Data(body)
         return EyeMessage(kind: kind, payload: payload).encoded
     }
 
@@ -241,9 +318,16 @@ final class MockGlasses: @unchecked Sendable {
         let other = (transaction &- 1) | EyeProtocol.transactionFlag
         var data = EyeMessage(kind: unsolicitedKind, payload: Data([0x01, 0x02])).encoded
         data += EyeMessage(kind: unsolicitedKind, payload: bigEndian(other) + Data([0x22, 0x00])).encoded
-        data += reply(kind: EyeCommand.startStream.rawValue, transaction: other, status: 1)
-        data += reply(kind: EyeCommand.startStream.rawValue, transaction: transaction, status: nil)
+        data += reply(kind: EyeCommand.startStream.kind, transaction: other, status: 1)
+        data += reply(kind: EyeCommand.startStream.kind, transaction: transaction, status: nil)
         return data
+    }
+
+    private static func corruptHeader(kind: UInt16) -> Data {
+        var header = Data()
+        header.appendBigEndian(kind)
+        header.appendBigEndian(corruptLength)
+        return header
     }
 
     private static func bigEndian(_ value: UInt32) -> Data {
@@ -325,10 +409,7 @@ final class MockGlasses: @unchecked Sendable {
         }
         if let limit = behavior.corruptAfterFrames, streamFrames >= limit {
             behavior.corruptAfterFrames = nil
-            var header = Data()
-            header.appendBigEndian(EyeProtocol.videoKind)
-            header.appendBigEndian(Self.corruptLength)
-            video.send(content: header, completion: .idempotent)
+            video.send(content: Self.corruptHeader(kind: EyeProtocol.videoKind), completion: .idempotent)
             held = true
             return true
         }

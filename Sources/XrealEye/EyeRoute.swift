@@ -35,7 +35,8 @@ extension EyeInterruption {
         case .glassesNotFound: .glassesNotFound
         case .connectionFailed(let link, let cause): .connectionFailed(channel, link, cause)
         case .disconnected(let error): .disconnected(channel, error)
-        // 頭の動きの接続だけで起きます。
+        case .sendFailed(let error): .sendFailed(error)
+        // メガネの操作が、応答のない接続を閉じました。
         case .noData: .disconnected(channel, nil)
         case .messageTooLong(let kind, let length, let limit):
             .messageTooLong(channel, kind: kind, length: length, limit: limit)

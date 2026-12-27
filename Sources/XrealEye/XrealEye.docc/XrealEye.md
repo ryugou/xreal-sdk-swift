@@ -1,6 +1,6 @@
 # ``XrealEye``
 
-XREAL 1Sから、取り付けたXREAL Eyeのカラー映像と、頭の向きを、iOSアプリで受け取ります。
+iOSアプリで、XREAL 1Sに取り付けたXREAL Eyeのカラー映像と、頭の向きを受け取り、メガネを操作します。
 
 ## 概要
 
@@ -11,12 +11,13 @@ XREAL 1Sから、取り付けたXREAL Eyeのカラー映像と、頭の向きを
 | 範囲 | 特徴と案内です。手順と制約は各ページに記載します。 |
 | 関連文書 | <doc:GettingStarted>、<doc:StatesAndLimits>、[ソースコード](https://github.com/ryugou/xreal-sdk-swift) |
 
-`XrealEye` は、USB-Cケーブルでつないだ1Sから、Eyeのカラー映像と頭の向きを受け取るSwiftのライブラリです。Unityは使いません。
+`XrealEye` は、USB-Cケーブルでつないだ1Sと通信するSwiftのライブラリです。Unityは使いません。
 
 - 映像の開始と停止を求め、メガネが停止を受け付けたかどうかまで知らせます。
 - 映像が途切れると、理由を知らせて自動で接続し直します。
 - HEVCの映像を復号し、コマを `CVPixelBuffer` で渡します。
 - 受信中の映像を表示する、SwiftUIの部品があります。
+- メガネの版を読み取り、明るさなどを変え、ボタンや温度の知らせを受け取ります。
 - 受信中のコマを、撮影の日時の入った写真にします。
 - 受信中の映像を、音声や重ねた画像と一緒に動画へ録画できます。
 - 頭の向きを追い、いつでも正面を合わせ直せます。
@@ -65,6 +66,17 @@ XREAL 1Sから、取り付けたXREAL Eyeのカラー映像と、頭の向きを
 - ``HeadPose``
 - ``GazeSelector``
 - ``GazeSelectorError``
+
+### メガネの操作
+
+- <doc:ControllingGlasses>
+- ``GlassesControl``
+- ``GlassesEvent``
+- ``GlassesControlPhase``
+- ``GlassesButton``
+- ``GlassesDimming``
+- ``GlassesDisplayMode``
+- ``GlassesControlError``
 
 ### 途切れた理由
 

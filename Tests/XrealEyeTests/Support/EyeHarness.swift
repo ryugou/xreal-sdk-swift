@@ -10,7 +10,7 @@ struct EyeHarness: Sendable {
     /// 試験用の待ち時間です。負荷の高い環境でコマや応答が遅れても途切れと取り違えないよう、どの期限も長くします。
     static let timing = EyeStreamTiming(
         connectTimeout: 10, replyTimeout: 10, firstFrameTimeout: 10, stallTimeout: 10, reconnectAfterStall: 10,
-        retryDelays: [0.1, 0.2], tick: 0.05)
+        idleTimeout: 60, retryDelays: [0.1, 0.2], tick: 0.05)
 
     /// 期限が過ぎたときの動きを確かめる試験のために、その期限だけを短くします。
     static func timing(_ shorten: (inout EyeStreamTiming) -> Void) -> EyeStreamTiming {

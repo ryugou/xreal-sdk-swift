@@ -4,7 +4,7 @@ import Foundation
 struct EyeStreamTiming: Equatable, Sendable {
     /// 映像と制御の接続が整うまでの時間です。
     var connectTimeout: TimeInterval
-    /// 開始と停止の応答が届くまでの時間です。
+    /// 要求への応答が届くまでの時間です。
     var replyTimeout: TimeInterval
     /// 開始が受け付けられてから、最初のコマを復号できるまでの時間です。
     var firstFrameTimeout: TimeInterval
@@ -12,6 +12,8 @@ struct EyeStreamTiming: Equatable, Sendable {
     var stallTimeout: TimeInterval
     /// 途切れたままさらにこの間たったら、接続し直します。
     var reconnectAfterStall: TimeInterval
+    /// メガネを操作している間に何もこの間届かなければ、応答するかどうかを確かめます。
+    var idleTimeout: TimeInterval
     /// 接続し直すまでの間隔です。失敗が続くほど後ろの値を使い、最後の値を繰り返します。
     var retryDelays: [TimeInterval]
     /// 期限を確かめる間隔です。
@@ -19,7 +21,7 @@ struct EyeStreamTiming: Equatable, Sendable {
 
     static let standard = EyeStreamTiming(
         connectTimeout: 4, replyTimeout: 3, firstFrameTimeout: 6, stallTimeout: 2, reconnectAfterStall: 4,
-        retryDelays: [1, 2, 4, 8], tick: 0.25)
+        idleTimeout: 10, retryDelays: [1, 2, 4, 8], tick: 0.25)
 
     func retryDelay(afterFailures failures: Int) -> TimeInterval {
         guard let last = retryDelays.last else { return 1 }
@@ -31,7 +33,7 @@ struct EyeStreamTiming: Equatable, Sendable {
 enum EyeStreamStage {
     case idle
     case connectingVideo(deadline: ContinuousClock.Instant)
-    case connectingControl(deadline: ContinuousClock.Instant)
+    case connectingControl
     /// 前の接続でメガネが撮影したままかもしれないため、開始の前に停止を送りました。
     case resetting(EyeControlRequest, deadline: ContinuousClock.Instant)
     case starting(EyeControlRequest, deadline: ContinuousClock.Instant)

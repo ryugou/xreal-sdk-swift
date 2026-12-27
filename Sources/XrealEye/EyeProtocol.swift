@@ -1,7 +1,7 @@
 import Foundation
 import Network
 
-/// 1Sから、XREAL Eyeのカラー映像と頭の動きを、USB Ethernet上のローカルTCPで受け取るための決まりです。
+/// 1Sから映像と頭の動きを受け取り、メガネを操作するための、USB Ethernet上のローカルTCPの決まりです。
 /// 公開資料にある実機での観測に合わせ、独自に実装しています。根拠と未確認の点は XrealEye.docc/Protocol.md に記載しています。
 enum EyeProtocol {
     /// 1S側の固定アドレスです。この機器は、それぞれと同じ範囲のアドレスを受け取ります。
@@ -16,6 +16,15 @@ enum EyeProtocol {
     static let videoKind: UInt16 = 0x2785
     /// 頭の動きのメッセージの種類です。1Sでの観測は0x2836だけですが、公開資料は0x2736も同じ形として扱っています。
     static let motionKinds: Set<UInt16> = [0x2836, 0x2736]
+    /// ボタンを押したか離したことを知らせるメッセージの種類です。
+    static let buttonKind: UInt16 = 0x272E
+    /// 温度を知らせるメッセージの種類です。
+    static let temperatureKind: UInt16 = 0x278A
+    /// 画面の映像がメガネに届き始めたか途切れたことを知らせるメッセージの種類です。
+    static let displaySignalKind: UInt16 = 0x2766
+    /// メガネが制御の接続に自分から送るメッセージの種類です。取引番号がなく、見出しのすぐ後に中身が続きます。
+    /// 0x2712（メガネのボタンによる操作）と0x273D（意味は不明）は、読み飛ばします。
+    static let notificationKinds: Set<UInt16> = [buttonKind, temperatureKind, displaySignalKind, 0x2712, 0x273D]
     /// メッセージの見出し（種類2バイトと長さ4バイト）の長さです。どちらもビッグエンディアンです。
     static let headerLength = 6
     /// 制御メッセージの本体の先頭にある取引番号の長さです。
@@ -76,27 +85,58 @@ struct EyeEndpoint: Equatable, Sendable {
     }
 }
 
-/// 送ってよい制御コマンドです。未知の番号は制御サービスを止めることがある（0x2711での観測）ため、映像の開始と停止だけに限ります。
-enum EyeCommand: UInt16, Sendable, CaseIterable {
-    case startStream = 0x2781
-    case stopStream = 0x2782
+/// メガネに送ってよい要求です。未知の番号は制御サービスを止めることがある（0x2711での観測）ため、1Sで動くことが公開資料に記録されているものだけに限ります。
+enum EyeCommand: Equatable, Sendable {
+    case startStream
+    case stopStream
+    case softwareVersion
+    case dspVersion
+    case displayMode
+    /// 0から9までです。
+    case setBrightness(UInt8)
+    case setDimming(GlassesDimming)
+    case setDisplayMode(GlassesDisplayMode)
+
+    /// メッセージの種類です。応答も同じ種類で届きます。
+    var kind: UInt16 {
+        switch self {
+        case .startStream: 0x2781
+        case .stopStream: 0x2782
+        case .softwareVersion: 0x271D
+        case .dspVersion: 0x272D
+        case .displayMode: 0x2821
+        case .setBrightness: 0x271C
+        case .setDimming: 0x2727
+        case .setDisplayMode: 0x2822
+        }
+    }
+
+    /// 取引番号に続く内容です。
+    var body: [UInt8] {
+        switch self {
+        // 解像度などは変えず、メガネの既定のまま受け取ります。
+        case .startStream, .stopStream: [0x1A, 0x00]
+        case .softwareVersion, .dspVersion, .displayMode: [0x18, 0x00]
+        case .setBrightness(let level): Self.setting(level)
+        case .setDimming(let dimming): Self.setting(dimming.value)
+        case .setDisplayMode(let mode): Self.setting(mode.value)
+        }
+    }
+
+    /// 値は1バイトのvarintなので、127までに限ります。
+    private static func setting(_ value: UInt8) -> [UInt8] { [0x1A, 0x02, 0x08, value] }
 }
 
 /// 制御の要求です。見出しの長さは取引番号と本体を数えます。
 struct EyeControlRequest: Equatable, Sendable {
-    /// 映像の開始と停止に付ける空の設定です。解像度などは変えず、メガネの既定のまま受け取ります。
-    static let emptySettings: [UInt8] = [0x1A, 0x00]
     let command: EyeCommand
     let transaction: UInt32
 
     var encoded: Data {
-        var data = Data()
-        data.reserveCapacity(EyeProtocol.headerLength + EyeProtocol.transactionLength + Self.emptySettings.count)
-        data.appendBigEndian(command.rawValue)
-        data.appendBigEndian(UInt32(EyeProtocol.transactionLength + Self.emptySettings.count))
-        data.appendBigEndian(transaction)
-        data.append(contentsOf: Self.emptySettings)
-        return data
+        var payload = Data()
+        payload.appendBigEndian(transaction)
+        payload.append(contentsOf: command.body)
+        return EyeMessage(kind: command.kind, payload: payload).encoded
     }
 }
 
@@ -183,61 +223,65 @@ struct EyeMessageFramer: Sendable {
 
 /// 制御の応答の中身です。
 enum EyeControlOutcome: Equatable, Sendable {
+    /// 受け付けました。値を読み取る要求では、値が0であることを表します。
     case accepted
+    case number(UInt32)
+    case text(String)
     case rejected(status: UInt32)
     /// 取引番号は合いますが、種類が要求と違います。
     case unexpectedKind(UInt16)
-    /// 本体が知っている形（`22 00` か `22 <長さ> 08 <状態>`）ではありません。
+    /// 本体が知っている形ではありません。
     case malformed([UInt8])
 }
 
 /// 制御の応答です。本体の先頭4バイトが要求の取引番号で、続きが結果です。
 struct EyeControlReply: Equatable, Sendable {
-    /// 結果を包む欄（protobufのfield 4、長さ付き）です。
-    static let resultTag: UInt8 = 0x22
-    /// 状態の欄（protobufのfield 1、整数）です。0は受け付けを表します。
-    static let statusTag: UInt8 = 0x08
-    static let maxStatusBytes = 5
+    /// 結果を包む欄の番号と、その中の欄の番号です。
+    private enum Field {
+        static let result: UInt64 = 4
+        /// 0は受け付けを表します。
+        static let status: UInt64 = 1
+        static let value: UInt64 = 2
+    }
 
     let kind: UInt16
     let transaction: UInt32
     let body: [UInt8]
 
-    /// 取引番号に足りない短いメッセージ（自発の通知など）は、応答として扱いません。
+    /// メガネが自分から送る知らせと、取引番号に足りない短いメッセージには `nil` を返します。
     init?(_ message: EyeMessage) {
         let bytes = [UInt8](message.payload)
-        guard bytes.count >= EyeProtocol.transactionLength else { return nil }
+        guard !EyeProtocol.notificationKinds.contains(message.kind), bytes.count >= EyeProtocol.transactionLength else {
+            return nil
+        }
         kind = message.kind
         transaction = EyeMessageFramer.bigEndianUInt32(bytes, at: 0)
         body = Array(bytes[EyeProtocol.transactionLength...])
     }
 
-    /// 要求への応答なら結果を返します。取引番号が違うもの（自発の通知や古い要求の応答）には `nil` を返します。
+    /// 要求への応答なら結果を返します。取引番号が違うもの（古い要求の応答など）には `nil` を返します。
     /// 1Sは要求の最上位ビットを落として返す（公開資料での観測）ため、残りのビットで照合します。
     func outcome(for request: EyeControlRequest) -> EyeControlOutcome? {
         guard (transaction ^ request.transaction) & ~EyeProtocol.transactionFlag == 0 else { return nil }
-        guard kind == request.command.rawValue else { return .unexpectedKind(kind) }
-        return Self.parseResult(body)
+        guard kind == request.command.kind else { return .unexpectedKind(kind) }
+        return Self.parseResult(body) ?? .malformed(body)
     }
 
-    private static func parseResult(_ body: [UInt8]) -> EyeControlOutcome {
-        guard body.count >= 2, body[0] == resultTag, Int(body[1]) == body.count - 2 else { return .malformed(body) }
-        let inner = body[2...]
-        guard let first = inner.first else { return .accepted }
-        guard first == statusTag, let status = varint(inner.dropFirst()) else { return .malformed(body) }
-        return status == 0 ? .accepted : .rejected(status: status)
-    }
-
-    /// 末尾までちょうど1つの整数として読めるときだけ値を返します。
-    private static func varint(_ bytes: ArraySlice<UInt8>) -> UInt32? {
-        guard !bytes.isEmpty, bytes.count <= maxStatusBytes else { return nil }
-        var value: UInt64 = 0
-        for (index, byte) in bytes.enumerated() {
-            value |= UInt64(byte & 0x7F) << (7 * index)
-            let isLast = index == bytes.count - 1
-            guard (byte & 0x80 == 0) == isLast else { return nil }
+    private static func parseResult(_ body: [UInt8]) -> EyeControlOutcome? {
+        guard let outer = ProtobufField.all(in: body), outer.count == 1, outer[0].number == Field.result,
+              case .bytes(let result) = outer[0].value,
+              let inner = ProtobufField.all(in: result), inner.count <= 1 else { return nil }
+        guard let field = inner.first else { return .accepted }
+        switch (field.number, field.value) {
+        case (Field.status, .number(let status)):
+            return status == 0 ? .accepted : UInt32(exactly: status).map { .rejected(status: $0) }
+        case (Field.value, .number(let value)):
+            return UInt32(exactly: value).map { .number($0) }
+        case (Field.value, .bytes(let bytes)):
+            return String(bytes: bytes, encoding: .utf8).map { .text($0) }
+        default:
+            return nil
         }
-        return value <= UInt64(UInt32.max) ? UInt32(value) : nil
     }
 }
 
@@ -258,5 +302,11 @@ extension Data {
 
     mutating func appendBigEndian(_ value: UInt32) {
         append(contentsOf: [UInt8(value >> 24), UInt8((value >> 16) & 0xFF), UInt8((value >> 8) & 0xFF), UInt8(value & 0xFF)])
+    }
+}
+
+extension [UInt8] {
+    func littleEndian<Value: FixedWidthInteger>(_ type: Value.Type, at offset: Int) -> Value {
+        withUnsafeBytes { Value(littleEndian: $0.loadUnaligned(fromByteOffset: offset, as: type)) }
     }
 }

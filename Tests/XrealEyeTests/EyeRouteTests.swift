@@ -28,7 +28,7 @@ struct EyeRouteTests {
         (.interfaceLookupFailed(errno: 5), .interfaceLookupFailed(errno: 5)), (.glassesNotFound, .glassesNotFound),
         (.connectionFailed(.ecm, .timedOut), .connectionFailed(.control, .ecm, .timedOut)),
         (.disconnected(.posix(.ENETDOWN)), .disconnected(.control, .posix(.ENETDOWN))),
-        (.noData, .disconnected(.control, nil)),
+        (.sendFailed(.posix(.EPIPE)), .sendFailed(.posix(.EPIPE))), (.noData, .disconnected(.control, nil)),
         (.messageTooLong(kind: 1, length: 3, limit: 2), .messageTooLong(.control, kind: 1, length: 3, limit: 2)),
     ] as [(GlassesInterruption, EyeInterruption)])
     func 接続が途切れた理由にどちらの接続かを添える(reason: GlassesInterruption, expected: EyeInterruption) {

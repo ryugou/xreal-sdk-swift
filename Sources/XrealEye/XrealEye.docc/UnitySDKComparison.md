@@ -66,9 +66,9 @@
 
 | 機能 | Unity版 | このパッケージ |
 | --- | --- | --- |
-| [メガネの情報と設定](https://docs.xreal.com/MigratingFromNRSDKToXREALSDK/intro) | 機種、装着の検知、ボタンの操作、調光の段階、2Dか3Dかの状態を取得し、目標のフレームレートを設定します。 | 使えません。 |
+| [メガネの情報と設定](https://docs.xreal.com/MigratingFromNRSDKToXREALSDK/intro) | 機種、装着の検知、ボタンの操作、調光の段階、2Dか3Dかの状態を取得し、目標のフレームレートを設定します。 | 一部を使えます。``GlassesControl`` で、ボタンの操作と、2Dか3Dかの状態を受け取り、調光の段階と、明るさ、2Dと3Dを切り替えます。機種、装着、いまの調光の段階は取得できません。目標のフレームレートは、このパッケージが描画をしないため扱いません。 |
 | [ライセンスによる機能の追加](https://docs.xreal.com/Getting%20Started%20with%20XREAL%20SDK) | ライセンスを設定し、追加の機能を使えるようにします。 | 使えません。 |
-| [ControlGlasses](https://docs.xreal.com/Tools/ControlGlasses) | メガネを3D表示に切り替えるAndroidアプリです。状態とファームウェアの版の確認、リフレッシュレートの変更、アプリの自動起動もできます。 | 使えません。 |
+| [ControlGlasses](https://docs.xreal.com/Tools/ControlGlasses) | メガネを3D表示に切り替えるAndroidアプリです。状態とファームウェアの版の確認、リフレッシュレートの変更、アプリの自動起動もできます。 | 一部を使えます。``GlassesControl`` で、3D表示への切り替えと、メガネのソフトウェアの版の確認ができます。リフレッシュレートの変更と、アプリの自動起動はできません。 |
 | [ログの自動保存](https://docs.xreal.com/Getting%20Started%20with%20XREAL%20SDK) | アプリを起動するたびに、Androidのログを保存します。 | 使えません。 |
 | [シミュレーター](https://docs.xreal.com/Tools/Emulator) | メガネを使わず、Unityの編集画面で操作を試します。 | 使えません。 |
 | [メッシュの保存と再利用](https://docs.xreal.com/Depth%20Mesh/Use%20Meshes%20in%20the%20Editor) | 実機で得たメッシュを保存し、Unityの編集画面で使います。 | 使えません。 |
