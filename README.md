@@ -15,6 +15,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 
 - 映像の開始と停止を求め、メガネが停止を受け付けたかどうかまで知らせます。
 - 映像が途切れると、理由を知らせて自動で接続し直します。
+- 受信中のコマを、撮影の日時の入った写真にします。
 - HEVCの映像を復号し、コマを `CVPixelBuffer` で渡します。
 - 受信中の映像を表示する、SwiftUIの部品があります。
 
@@ -35,6 +36,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 | ページ | 内容 |
 | --- | --- |
 | [はじめる](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/gettingstarted/) | パッケージの追加、必要な権限、利用例、動作の確かめ方 |
+| [写真を撮る](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/takingphotos/) | 受信中の1コマを写真にする手順と、写真アプリへの保存 |
 | [状態・停止と制約](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/statesandlimits/) | 状態の変化、再接続、停止の結果、制約、確認の状況 |
 | [公開API](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/) | 型とメソッドの説明 |
 | [Unity版SDKとの機能差](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/unitysdkcomparison/) | 公式のSDKの機能ごとの、使えるかどうか |

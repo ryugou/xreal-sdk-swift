@@ -15,6 +15,7 @@ XREAL 1Sに取り付けたXREAL Eyeのカラー映像を、iOSアプリで受け
 
 - 映像の開始と停止を求め、メガネが停止を受け付けたかどうかまで知らせます。
 - 映像が途切れると、理由を知らせて自動で接続し直します。
+- 受信中のコマを、撮影の日時の入った写真にします。
 - HEVCの映像を復号し、コマを `CVPixelBuffer` で渡します。
 - 受信中の映像を表示する、SwiftUIの部品があります。
 - 外部のパッケージに依存しません。
@@ -36,6 +37,9 @@ XREAL 1Sに取り付けたXREAL Eyeのカラー映像を、iOSアプリで受け
 - ``EyeStreamEvent``
 - ``EyeStreamPhase``
 - ``EyeFrame``
+- <doc:TakingPhotos>
+- ``EyePhotoFormat``
+- ``EyePhotoError``
 
 ### 表示
 

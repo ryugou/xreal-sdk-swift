@@ -51,6 +51,29 @@ enum TestPicture {
         return picture
     }
 
+    /// 圧縮しにくい、画素ごとに色の違う画像です。
+    static func noise(width: Int, height: Int) throws -> CVPixelBuffer {
+        let picture = try blank(width: width, height: height)
+        CVPixelBufferLockBaseAddress(picture, [])
+        defer { CVPixelBufferUnlockBaseAddress(picture, []) }
+        let base = try #require(CVPixelBufferGetBaseAddress(picture))
+        arc4random_buf(base, CVPixelBufferGetDataSize(picture))
+        return picture
+    }
+
+    /// 画像を描き直した結果です。ファイルから読んだ画像の画素を確かめるために使います。
+    static func drawing(of image: CGImage) throws -> CVPixelBuffer {
+        let picture = try blank(width: image.width, height: image.height)
+        CVPixelBufferLockBaseAddress(picture, [])
+        defer { CVPixelBufferUnlockBaseAddress(picture, []) }
+        let context = try #require(CGContext(
+            data: CVPixelBufferGetBaseAddress(picture), width: image.width, height: image.height, bitsPerComponent: 8,
+            bytesPerRow: CVPixelBufferGetBytesPerRow(picture), space: CGColorSpace(name: CGColorSpace.sRGB)!,
+            bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue))
+        context.draw(image, in: CGRect(x: 0, y: 0, width: image.width, height: image.height))
+        return picture
+    }
+
     private static func blank(width: Int, height: Int) throws -> CVPixelBuffer {
         var created: CVPixelBuffer?
         let attributes: [CFString: Any] = [
