@@ -24,20 +24,20 @@ struct GlassesSpaceFrameTests {
     ]
 
     private static func check(_ draw: @escaping @MainActor (GlassesSpaceFrame) async throws -> Void) async throws {
-        let requests = SharedPose(poses[0])
+        let script = PoseScript(poses[0])
         let bench = try SpaceBench(
-            width: 1280, height: 360, displayMode: .stereo, calibration: calibration, pose: { _ in requests.pose }
+            width: 1280, height: 360, displayMode: .stereo, calibration: calibration, pose: script
         ) { frame in
             do { try await draw(frame) } catch { Issue.record(error) }
         }
         for pose in poses {
-            requests.pose = pose
+            script.follow(pose)
             #expect(await bench.refresh())
             for (eye, viewpoint) in [calibration.leftEye, calibration.rightEye].enumerated() {
                 for ball in balls {
                     let expected = try #require(viewpoint.point(of: ball.place, for: pose))
                     let half = CGRect(x: Double(eye) / 2, y: 0, width: 0.5, height: 1)
-                    let center = try #require(bench.screen.center(of: ball.color, in: half))
+                    let center = try #require(await bench.screen.center(of: ball.color, in: half))
                     let shift = hypot((center.x * 2 - Double(eye) - expected.x) * 640, (center.y - expected.y) * 360)
                     #expect(shift < 1, "目\(eye) 場所\(ball.place) 計算\(expected) 描いた位置\(center)")
                 }
@@ -129,16 +129,4 @@ private final class RealityDrawer {
             try await renderer.render(onto: target.texture)
         }
     }
-}
-
-/// 途中で替えられる、頭の姿勢です。
-private final class SharedPose: @unchecked Sendable {
-    private let lock = NSLock()
-    private var current: HeadPose
-    var pose: HeadPose {
-        get { lock.withLock { current } }
-        set { lock.withLock { current = newValue } }
-    }
-
-    init(_ pose: HeadPose) { current = pose }
 }

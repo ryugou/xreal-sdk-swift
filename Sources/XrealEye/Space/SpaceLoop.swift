@@ -11,12 +11,14 @@ struct SpaceContent: Sendable {
     let draw: @MainActor (GlassesSpaceFrame) async -> Void
 }
 
-/// 画面を更新するたびに次の画像を描かせ、描き終えた画像を画面に出します。
+/// 画面を更新するたびに、画像をいまの頭の向きに合わせて出し、次の画像を描かせます。
 ///
 /// 描く処理はメインスレッドで動き、遅れることがあります。画面に出す処理は専用のスレッドで動かし、描く処理を待つのは期限までにします。
 final class SpaceLoop: @unchecked Sendable {
-    /// 画面に出す画像を、期限のどれだけ前に決めるかです。単位は秒です。
+    /// 画面に出す処理を、期限のどれだけ前までに始めるかです。単位は秒です。
     static let composingTime = 0.004
+    /// 描くのにかかると見込む時間を、1回描くごとに短くする割合です。ときどき遅れるときに、待っては間に合わないことを繰り返さないよう、少しずつ短くします。
+    private static let drawingTimeDecay = 0.9
 
     let compositor: SpaceCompositor
     private let condition = NSCondition()
@@ -25,8 +27,10 @@ final class SpaceLoop: @unchecked Sendable {
     /// 画面に置かれている間だけあります。
     private var pool: SpacePicturePool?
     private var isDrawing = false
-    /// 描き終えて、まだ画面に出していない画像です。
-    private var finished: SpacePicture?
+    /// 画像を描くのにかかると見込む時間です。単位は秒です。
+    private var drawingTime = 0.0
+    /// 最後に描き終えた画像です。次の画像を描き終えるまで、出し続けます。
+    private var latest: SpacePicture?
     private var lastPose = HeadPose.front
     /// 描く先を用意できなかったことです。
     private var preparing = FailureLog("GlassesSpaceView", "prepare frame")
@@ -50,26 +54,77 @@ final class SpaceLoop: @unchecked Sendable {
 
     /// 画面から外れたときに呼びます。画像を捨て、使い回していたテクスチャを手放します。
     func close() {
-        condition.withLock { (pool, finished) = (nil, nil) }
+        condition.withLock { (pool, latest) = (nil, nil) }
     }
 
-    /// 画面を1回更新します。前の画像を描き終えていれば、次の画像を描かせます。
+    /// 画面を1回更新します。
     ///
-    /// 期限までに描き終わらなければ、遅れて描き終えていた前の画像を出します。それもなければ何も出さず、画面にはいまの画像が残ります。
+    /// 描き終わりが間に合いそうなら、描かせて待ち、描いたばかりの画像を出します。間に合いそうになければ、先に前の画像を出してから、次の更新で出す画像を描かせます。描く処理がGPUを使っている間は、出す処理が期限に遅れることがあるためです。
     ///
     /// - Parameters:
     ///   - screen: 画面に出すテクスチャです。
     ///   - deadline: 画面に出す命令を送る期限です。
     ///   - displayTime: 画面に出る見込みの時刻です。時刻はどちらも `CACurrentMediaTime()` と同じ時計の秒数です。
-    ///   - present: 命令の入れ物に、画面に出す命令を加えます。
+    ///   - present: 命令の入れ物に、画面に出す命令を加えます。まだ1枚も描き終えていなければ、呼びません。
     func refresh(
         _ screen: any MTLTexture, deadline: TimeInterval, displayTime: TimeInterval,
         present: (any MTLCommandBuffer) -> Void
     ) {
-        startDrawing(width: screen.width, height: screen.height, displayTime: displayTime)
-        guard let picture = finishedPicture(before: deadline - Self.composingTime) else { return }
+        let limit = deadline - Self.composingTime
+        if canDraw(before: limit) {
+            startDrawing(for: screen, displayTime: displayTime)
+            waitForDrawing(until: limit)
+            compose(onto: screen, displayTime: displayTime, present: present)
+        } else {
+            compose(onto: screen, displayTime: displayTime, present: present)
+            startDrawing(for: screen, displayTime: displayTime + (displayTime - deadline))
+        }
+    }
+
+    private func canDraw(before limit: TimeInterval) -> Bool {
+        condition.withLock { !isDrawing && CACurrentMediaTime() + drawingTime < limit }
+    }
+
+    private func startDrawing(for screen: any MTLTexture, displayTime: TimeInterval) {
+        let started = condition.withLock { () -> (SpaceContent, SpacePicture)? in
+            guard !isDrawing, let pool else { return nil }
+            let layout = SpaceLayout(
+                displayMode: content.displayMode, calibration: content.calibration, width: screen.width, height: screen.height)
+            guard let picture = preparing.attempt({ try pool.picture(for: layout, pose: pose(at: displayTime)) }) else { return nil }
+            isDrawing = true
+            return (content, picture)
+        }
+        guard let (content, picture) = started else { return }
+        let start = CACurrentMediaTime()
+        Task { @MainActor in
+            let targets = zip(picture.layout.viewpoints, picture.textures).map {
+                GlassesSpaceFrame.Target(viewpoint: $0, texture: $1)
+            }
+            await content.draw(GlassesSpaceFrame(targets: targets, pose: picture.pose, displayTime: displayTime))
+            finish(picture, after: CACurrentMediaTime() - start)
+        }
+    }
+
+    private func finish(_ picture: SpacePicture, after time: TimeInterval) {
+        condition.withLock {
+            isDrawing = false
+            drawingTime = max(time, drawingTime * Self.drawingTimeDecay)
+            // 描いている間に画面から外れていれば、出しません。
+            if picture.pool === pool { latest = picture }
+            condition.signal()
+        }
+    }
+
+    private func waitForDrawing(until limit: TimeInterval) {
+        let limit = Date(timeIntervalSinceNow: limit - CACurrentMediaTime())
+        condition.withLock { while isDrawing, condition.wait(until: limit) {} }
+    }
+
+    private func compose(onto screen: any MTLTexture, displayTime: TimeInterval, present: (any MTLCommandBuffer) -> Void) {
+        let ready = condition.withLock { latest.map { ($0, pose(at: displayTime)) } }
+        guard let (picture, pose) = ready else { return }
         do {
-            try compositor.compose(picture, onto: screen) { commands in
+            try compositor.compose(picture, for: pose, onto: screen) { commands in
                 commands.addCompletedHandler { [self] in noteShown($0.error) }
                 present(commands)
             }
@@ -83,38 +138,9 @@ final class SpaceLoop: @unchecked Sendable {
         condition.withLock { showing.report(error) }
     }
 
-    private func startDrawing(width: Int, height: Int, displayTime: TimeInterval) {
-        let started = condition.withLock { () -> (SpaceContent, SpaceLayout, SpacePicture, HeadPose)? in
-            let layout = SpaceLayout(
-                displayMode: content.displayMode, calibration: content.calibration, width: width, height: height)
-            guard !isDrawing, let pool, let picture = preparing.attempt({ try pool.picture(for: layout) }) else { return nil }
-            isDrawing = true
-            lastPose = content.pose(displayTime - CACurrentMediaTime()) ?? lastPose
-            return (content, layout, picture, lastPose)
-        }
-        guard let (content, layout, picture, pose) = started else { return }
-        Task { @MainActor in
-            let targets = zip(layout.viewpoints, picture.textures).map { GlassesSpaceFrame.Target(viewpoint: $0, texture: $1) }
-            await content.draw(GlassesSpaceFrame(targets: targets, pose: pose, displayTime: displayTime))
-            finish(picture)
-        }
-    }
-
-    private func finish(_ picture: SpacePicture) {
-        condition.withLock {
-            isDrawing = false
-            // 描いている間に画面から外れていれば、出しません。
-            if picture.pool === pool { finished = picture }
-            condition.signal()
-        }
-    }
-
-    private func finishedPicture(before deadline: TimeInterval) -> SpacePicture? {
-        let limit = Date(timeIntervalSinceNow: deadline - CACurrentMediaTime())
-        return condition.withLock {
-            while isDrawing, condition.wait(until: limit) {}
-            defer { finished = nil }
-            return finished
-        }
+    /// この時刻の頭の姿勢の見込みです。追跡できない間は、最後の姿勢です。`condition` を持っている間に呼びます。
+    private func pose(at time: TimeInterval) -> HeadPose {
+        lastPose = content.pose(time - CACurrentMediaTime()) ?? lastPose
+        return lastPose
     }
 }
