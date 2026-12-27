@@ -20,6 +20,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 - 受信中のコマを、撮影の日時の入った写真にします。
 - 受信中の映像を、音声や重ねた画像と一緒に動画へ録画できます。
 - 頭の向きを追い、いつでも正面を合わせ直せます。
+- 頭の正面にあるものを、見続けて選べます。
 
 外部のパッケージには依存しません。公式のSDKにある機能のうち、どれを使えるかは[Unity版SDKとの機能差](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/unitysdkcomparison/)に示します。
 
@@ -41,6 +42,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 | [写真を撮る](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/takingphotos/) | 受信中の1コマを写真にする手順と、写真アプリへの保存 |
 | [録画する](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/recordingvideo/) | 録画の始め方と終え方、音声の加え方、画像の重ね方 |
 | [頭の向きを追う](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/trackinghead/) | 描画での使い方、正面の合わせ直し、追い方の切り替え |
+| [正面にあるものを選ぶ](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/selectingbygaze/) | 見続けて選ぶ手順と、時間の調整 |
 | [状態・停止と制約](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/statesandlimits/) | 状態の変化、再接続、停止の結果、制約、確認の状況 |
 | [公開API](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/) | 型とメソッドの説明 |
 | [Unity版SDKとの機能差](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/unitysdkcomparison/) | 公式のSDKの機能ごとの、使えるかどうか |
