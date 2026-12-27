@@ -100,7 +100,9 @@ public final class HandTracker: @unchecked Sendable {
             defer { latest = hands }
             return latest
         }
-        if [last.left, last.right, hands.left, hands.right].contains(where: { $0 != nil }) || hands.failure != last.failure {
+        // 理由の中身は、調べられない間にも、コマごとに変わることがあります。
+        let failureTurned = (hands.failure == nil) != (last.failure == nil)
+        if failureTurned || [last.left, last.right, hands.left, hands.right].contains(where: { $0 != nil }) {
             onUpdate(hands)
         }
     }

@@ -70,7 +70,7 @@ public final class ImageTracker: @unchecked Sendable {
                     if let self { tell(ImageTrackingResult(image: nil, failure: latest.failure)) }
                 }
                 tell(ImageTrackingResult(image: found, failure: nil))
-            } else if failure != latest.failure {
+            } else if (failure == nil) != (latest.failure == nil) {
                 tell(ImageTrackingResult(image: latest.image, failure: failure))
             }
         }
