@@ -59,7 +59,7 @@
 | [立体表示](https://docs.xreal.com/Rendering/Single%20Pass%20Stereo%20Rendering) | 左右の目の映像を描き、メガネに表示します。 | 使えます。``GlassesSpaceView`` が、目ごとの視点と頭の姿勢を渡し、描いた画像を左右に並べて出します（<doc:DrawingInSpace>）。描画は、SceneKit、RealityKit、Metalなどで利用側が行います。 |
 | [表示の安定化](https://docs.xreal.com/Rendering/Warping) | 頭の動きに合わせて、表示の直前に映像を補正します。 | 使えます。``GlassesSpaceView`` が、描いた後に頭の向きが変わった分だけ、画面に出す直前に画像をずらします（<doc:DrawingInSpace>）。頭の位置は追わないため、物体までの距離に合わせた補正はしません。 |
 | [合成レイヤー](https://docs.xreal.com/Overlay/Overlay) | 動画やWebページなどを、通常の3D描画とは別に合成します。 | 使えます。``GlassesPanel`` の板に、動画、カメラの映像、SwiftUIの表示、画像にしたWebページを映し、3Dの描画とは別に、画面へ直接出します（<doc:ShowingPanels>）。左右に並べた立体の動画にも対応します。 |
-| [描画の計測](https://docs.xreal.com/Rendering/Render%20Metrics) | フレームレート、表示までの遅れ、間に合わなかったコマの数を記録します。 | 使えません。 |
+| [描画の計測](https://docs.xreal.com/Rendering/Render%20Metrics) | フレームレート、表示までの遅れ、間に合わなかったコマの数を記録します。 | 使えます。``GlassesSpaceView/onMetrics(_:)`` で、描いた画像の枚数、描く時間、表示までの遅れ、間に合わなかった更新の回数を、約1秒ごとに受け取ります（<doc:DrawingInSpace>）。記録は利用側で行います。 |
 | [2画面の表示](https://docs.xreal.com/Tools/Dual%20Screen%20Display) | アプリを背面に移しても、メガネに表示を続けます。スマートフォンでは、ほかのアプリを使えます。 | 一部を使えます。アプリが前面にある間、iPhoneの画面とは別の表示をメガネに出します（<doc:ShowingOnGlasses>）。背面に移ると、iOSがメガネへの表示を止めます。 |
 
 ### メガネの操作と開発の支援

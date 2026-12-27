@@ -37,8 +37,10 @@ final class SpaceBench: @unchecked Sendable {
     ///   - limit: 描き終わるのを、何秒まで待てるかです。0なら、待たずに前の画像を出します。省くと、負荷の高い環境の遅れを失敗と取り違えない長さにします。
     ///   - period: 期限から何秒後に画面に出るかです。
     ///   - blocker: 渡すと、合図が1になるまで、GPUに描き終えさせません。GPUを待たずに戻ります。
+    ///   - blocked: 渡すと、期限を過ぎてから、合図を1にします。
     func refresh(
-        waiting limit: TimeInterval = 30, period: TimeInterval = 1 / 60, blocker: (any MTLSharedEvent)? = nil
+        waiting limit: TimeInterval = 30, period: TimeInterval = 1 / 60, blocker: (any MTLSharedEvent)? = nil,
+        releasing blocked: (any MTLSharedEvent)? = nil
     ) async {
         await withCheckedContinuation { continuation in
             queue.async { [self] in
@@ -47,6 +49,10 @@ final class SpaceBench: @unchecked Sendable {
                 loop.refresh(screen.texture, deadline: deadline, displayTime: deadline + period) { commands in
                     if let blocker { commands.encodeWaitForEvent(blocker, value: 1) }
                     submitted = commands
+                }
+                if let blocked {
+                    Thread.sleep(forTimeInterval: max(0, deadline - CACurrentMediaTime()))
+                    blocked.signaledValue = 1
                 }
                 if blocker == nil { submitted?.waitUntilCompleted() }
                 continuation.resume()

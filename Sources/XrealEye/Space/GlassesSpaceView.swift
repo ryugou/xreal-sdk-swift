@@ -9,7 +9,7 @@ import SwiftUI
 ///
 /// 画面から外れている間は描きません。Metalを使えない環境では、理由をログに出し、何も出しません。途中で描けなくなったときも、理由をログに出します。続けて描けない間は、最初の1回だけ出します。
 public struct GlassesSpaceView: View {
-    private let content: SpaceContent
+    private(set) var content: SpaceContent
 
     /// - Parameters:
     ///   - tracker: 頭の姿勢を求める追跡です。表示するだけでは追跡を始めません。追跡を始めるまでは、正面を向いているものとします。
@@ -28,6 +28,13 @@ public struct GlassesSpaceView: View {
 
     public var body: some View {
         SpaceSurface(content: content)
+    }
+
+    /// 画面への出し方を計測し、約1秒ごとに値を渡します。付けなければ、計測しません。
+    public func onMetrics(_ action: @escaping @MainActor (GlassesSpaceMetrics) -> Void) -> GlassesSpaceView {
+        var view = self
+        view.content.onMetrics = action
+        return view
     }
 }
 

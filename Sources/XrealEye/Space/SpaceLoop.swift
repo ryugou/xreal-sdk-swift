@@ -12,6 +12,8 @@ struct SpaceContent: Sendable {
     var panels: [GlassesPanel] = []
     /// 画像を描く処理です。板だけを出すときは `nil` です。
     let draw: (@MainActor (GlassesSpaceFrame) async -> Void)?
+    /// 計測した値を渡す処理です。`nil` なら、計測しません。
+    var onMetrics: (@MainActor (GlassesSpaceMetrics) -> Void)?
 }
 
 /// 画面を更新するたびに、画像と板をいまの頭の向きに合わせて出し、次の画像を描かせます。
@@ -32,8 +34,9 @@ final class SpaceLoop: @unchecked Sendable {
     private var isDrawing = false
     /// 画像を描くのにかかると見込む時間です。単位は秒です。
     private var drawingTime = 0.0
-    /// 最後に描き終えた画像です。次の画像を描き終えるまで、出し続けます。
-    private var latest: SpacePicture?
+    /// 最後に描き終えた画像です。次の画像を描き終えるまで、出し続けます。描くのにかかった時間は、一度出すまで持ちます。
+    private var latest: (picture: SpacePicture, drawingTime: TimeInterval?)?
+    private var meter = SpaceMeter()
     private var lastPose = HeadPose.front
     /// 描く先を用意できなかったことです。
     private var preparing = FailureLog("GlassesSpaceView", "prepare frame")
@@ -48,6 +51,8 @@ final class SpaceLoop: @unchecked Sendable {
     /// 次の更新から、描く内容を替えます。
     func show(_ content: SpaceContent) {
         condition.withLock {
+            // 受け取る処理を付けたときから、計測を始めます。
+            if self.content.onMetrics == nil { meter = SpaceMeter() }
             self.content = content
             // 描かなくなったら、描き終えた画像も、描いている間の画像も捨てます。
             if content.draw == nil, pool != nil { (pool, latest) = (SpacePicturePool(device: compositor.device), nil) }
@@ -56,7 +61,7 @@ final class SpaceLoop: @unchecked Sendable {
 
     /// 画面に置いたときに呼びます。呼ぶまでは、画面を更新しても描かせません。
     func open() {
-        condition.withLock { pool = SpacePicturePool(device: compositor.device) }
+        condition.withLock { (pool, meter) = (SpacePicturePool(device: compositor.device), SpaceMeter()) }
     }
 
     /// 画面から外れたときに呼びます。画像を捨て、使い回していたテクスチャを手放します。
@@ -81,9 +86,9 @@ final class SpaceLoop: @unchecked Sendable {
         if canDraw(before: limit) {
             startDrawing(for: screen, displayTime: displayTime)
             waitForDrawing(until: limit)
-            compose(onto: screen, displayTime: displayTime, present: present)
+            compose(onto: screen, deadline: deadline, displayTime: displayTime, present: present)
         } else {
-            compose(onto: screen, displayTime: displayTime, present: present)
+            compose(onto: screen, deadline: deadline, displayTime: displayTime, present: present)
             startDrawing(for: screen, displayTime: displayTime + (displayTime - deadline))
         }
     }
@@ -116,7 +121,7 @@ final class SpaceLoop: @unchecked Sendable {
             isDrawing = false
             drawingTime = max(time, drawingTime * Self.drawingTimeDecay)
             // 描いている間に画面から外れていれば、出しません。
-            if picture.pool === pool { latest = picture }
+            if picture.pool === pool { latest = (picture, time) }
             condition.signal()
         }
     }
@@ -126,13 +131,22 @@ final class SpaceLoop: @unchecked Sendable {
         condition.withLock { while isDrawing, condition.wait(until: limit) {} }
     }
 
-    private func compose(onto screen: any MTLTexture, displayTime: TimeInterval, present: (any MTLCommandBuffer) -> Void) {
+    private func compose(
+        onto screen: any MTLTexture, deadline: TimeInterval, displayTime: TimeInterval,
+        present: (any MTLCommandBuffer) -> Void
+    ) {
         // 板の画像は、利用側の処理から受け取ります。処理が描く内容に触れても止まらないよう、`condition` を持たずに呼びます。
         let panels = condition.withLock { content.panels }.compactMap { $0.picture(at: displayTime, device: compositor.device) }
-        let (picture, screens, pose) = condition.withLock { (latest, layout(for: screen).screens, pose(at: displayTime)) }
+        let (drawn, screens, pose, onMetrics) = condition.withLock {
+            defer { latest?.drawingTime = nil }
+            return (latest, layout(for: screen).screens, pose(at: displayTime), content.onMetrics)
+        }
+        let update = SpaceUpdate(
+            deadline: deadline, displayTime: displayTime, posedTime: CACurrentMediaTime(), drawingTime: drawn?.drawingTime)
         do {
-            try compositor.compose(picture, panels, on: screens, for: pose, onto: screen) { commands in
+            try compositor.compose(drawn?.picture, panels, on: screens, for: pose, onto: screen) { commands in
                 commands.addCompletedHandler { [self] in noteShown($0.error) }
+                if let onMetrics { measure(update, by: commands, onMetrics) }
                 present(commands)
             }
         } catch {
@@ -143,6 +157,18 @@ final class SpaceLoop: @unchecked Sendable {
     /// 画面に出した結果をログに反映します。GPUの失敗は、命令を送った後に分かります。
     private func noteShown(_ error: (any Error)?) {
         condition.withLock { showing.report(error) }
+    }
+
+    /// 画面に出す命令をGPUが終えたら、計測に加えます。
+    private func measure(
+        _ update: SpaceUpdate, by commands: any MTLCommandBuffer,
+        _ onMetrics: @escaping @MainActor (GlassesSpaceMetrics) -> Void
+    ) {
+        commands.addCompletedHandler { [self] commands in
+            let finishedTime = commands.status == .completed ? commands.gpuEndTime : nil
+            guard let metrics = condition.withLock({ meter.add(update, finishedTime: finishedTime) }) else { return }
+            DispatchQueue.main.async { onMetrics(metrics) }
+        }
     }
 
     /// `condition` を持っている間に呼びます。
