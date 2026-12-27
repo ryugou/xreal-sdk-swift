@@ -13,8 +13,9 @@ public final class EyeStreamClient: @unchecked Sendable {
 
     private let endpoint: EyeEndpoint
     private let timing: EyeStreamTiming
-    /// 画面の部品に、受信中のコマを渡します。
+    /// 画面の部品と録画に、受信中のコマを渡します。
     let preview = EyePreviewFeed()
+    let recorders = EyeRecorderList()
     private let onEvent: @Sendable (EyeStreamEvent) -> Void
     private let queue = DispatchQueue(label: "eye.stream", qos: .userInitiated)
     private let decodeLoop = EyeDecodeLoop()
@@ -57,8 +58,9 @@ public final class EyeStreamClient: @unchecked Sendable {
     init(endpoint: EyeEndpoint, timing: EyeStreamTiming, onEvent: @escaping @Sendable (EyeStreamEvent) -> Void) {
         self.endpoint = endpoint
         self.timing = timing
-        self.onEvent = { [preview] event in
+        self.onEvent = { [preview, recorders] event in
             preview.receive(event)
+            recorders.receive(event)
             onEvent(event)
         }
         ticker = EyeTicker(queue: queue, interval: timing.tick)

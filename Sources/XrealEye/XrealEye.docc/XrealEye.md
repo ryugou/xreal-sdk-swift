@@ -17,6 +17,7 @@ XREAL 1Sに取り付けたXREAL Eyeのカラー映像を、iOSアプリで受け
 - 映像が途切れると、理由を知らせて自動で接続し直します。
 - 受信中のコマを、撮影の日時の入った写真にします。
 - HEVCの映像を復号し、コマを `CVPixelBuffer` で渡します。
+- 受信中の映像を、音声や重ねた画像と一緒に動画へ録画できます。
 - 受信中の映像を表示する、SwiftUIの部品があります。
 - 外部のパッケージに依存しません。
 
@@ -40,6 +41,13 @@ XREAL 1Sに取り付けたXREAL Eyeのカラー映像を、iOSアプリで受け
 - <doc:TakingPhotos>
 - ``EyePhotoFormat``
 - ``EyePhotoError``
+
+### 録画
+
+- <doc:RecordingVideo>
+- ``EyeRecorder``
+- ``EyeRecordingResolution``
+- ``EyeRecordingError``
 
 ### 表示
 
