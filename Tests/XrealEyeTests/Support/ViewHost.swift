@@ -25,7 +25,7 @@ struct ViewHost<Content: View> {
     func layer<Layer: CALayer>(_ type: Layer.Type) -> Layer? { Self.search(host) }
 
     private static func search<Layer: CALayer>(_ view: NSView) -> Layer? {
-        if let layer = view.layer as? Layer { return layer }
+        if let layer = view.layer.flatMap(find) as Layer? { return layer }
         return view.subviews.lazy.compactMap { search($0) }.first
     }
     #else
@@ -43,8 +43,13 @@ struct ViewHost<Content: View> {
     func layer<Layer: CALayer>(_ type: Layer.Type) -> Layer? { Self.search(window) }
 
     private static func search<Layer: CALayer>(_ view: UIView) -> Layer? {
-        if let layer = view.layer as? Layer { return layer }
+        if let layer = find(in: view.layer) as Layer? { return layer }
         return view.subviews.lazy.compactMap { search($0) }.first
     }
     #endif
+
+    /// ビューの層か、その層に直接入れた層です。
+    private static func find<Layer: CALayer>(in layer: CALayer) -> Layer? {
+        ([layer] + (layer.sublayers ?? [])).lazy.compactMap { $0 as? Layer }.first
+    }
 }

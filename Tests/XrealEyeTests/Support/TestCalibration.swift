@@ -1,5 +1,7 @@
 import Foundation
+import simd
 import Testing
+@testable import XrealEye
 
 /// 試験用の校正値の記録です。メガネが返すものと同じ欄があり、値は公開資料にある実測値を丸めています。個体番号は架空です。
 enum TestCalibration {
@@ -36,4 +38,16 @@ enum TestCalibration {
         let grid = Array(repeating: "12345", count: 31_000).joined(separator: ", ")
         return try record(replacing: "\"data\": [0]", with: "\"data\": [\(grid)]")
     }
+}
+
+extension GlassesCalibration {
+    /// 左右の目の視点が、位置も向きも視野も違う値です。
+    static let uneven = GlassesCalibration(
+        leftEye: GlassesViewpoint(
+            position: [-0.03, 0.001, 0], orientation: simd_quatf(angle: -0.03, axis: [0, 1, 0]),
+            lens: LensModel(focalLength: [1.3, 2.4], center: [0.51, 0.42])),
+        rightEye: GlassesViewpoint(
+            position: [0.034, -0.001, 0], orientation: simd_quatf(angle: 0.02, axis: simd_normalize([1, 1, 0])),
+            lens: LensModel(focalLength: [1.33, 2.26], center: [0.49, 0.45])),
+        camera: nil)
 }

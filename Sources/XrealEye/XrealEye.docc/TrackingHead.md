@@ -8,7 +8,7 @@
 | --- | --- |
 | 目的 | 頭の向きを描画に使う手順と、ずれの直し方を示します。 |
 | 読む人 | メガネに仮想の物体を映すアプリの開発者です。 |
-| 範囲 | 頭の向きの追跡です。頭の位置は求めません。メガネの画面にアプリの表示を出す方法は扱いません。 |
+| 範囲 | 頭の向きの追跡です。頭の位置は求めません。メガネの画面に出す方法は、<doc:ShowingOnGlasses> と <doc:DrawingInSpace> に記載します。 |
 | 関連文書 | ``HeadTracker``、<doc:SelectingByGaze>、<doc:GettingStarted>、<doc:StatesAndLimits>、<doc:Protocol> |
 
 ``HeadTracker`` は、1Sが送り続けるセンサーの値から頭の向きを求めます。値を受け取るだけで、メガネには何も求めません。XREAL Eyeを取り付けていない1Sでも使えます。
@@ -62,7 +62,7 @@ struct HeadTrackedView: UIViewRepresentable {
 }
 ```
 
-メガネの画面では、黒い部分が透けて見えます。上下の視野の25度は、公式のSDKが[カメラの設定](https://docs.xreal.com/Camera/Camera)で勧める値です。目の位置と視野を、つないだメガネに合わせる方法は <doc:AligningWithCamera> に記載します。
+メガネの画面では、黒い部分が透けて見えます。上下の視野の25度は、公式のSDKが[カメラの設定](https://docs.xreal.com/Camera/Camera)で勧める値です。目の位置と視野を、つないだメガネに合わせる方法は <doc:AligningWithCamera> に、左右の目に別の画像を描いて立体で見せる方法は <doc:DrawingInSpace> に記載します。
 
 `predicting` には、向きを読み取ってから、描いた画像が目に届くまでの秒数を渡します。この時間は、アプリの描き方で変わります。頭を左右に振ったとき、箱が頭に引きずられて見えるなら増やし、頭と反対に行き過ぎるなら減らして合わせてください。
 
