@@ -106,10 +106,10 @@ struct EyePreviewTests {
 
     @Test func 画面に置くと渡した受信の映像を表示する() async throws {
         let client = EyeStreamClient { _ in }
-        let screen = PreviewScreen(EyePreview(client, contentMode: .fill))
-        let layer = try #require(screen.previewLayer())
+        let host = ViewHost(EyePreview(client, contentMode: .fill))
+        let layer = try #require(host.layer(EyePreviewLayer.self))
         #expect(layer.contentsGravity == .resizeAspectFill)
-        #expect(layer.bounds.size == PreviewScreen.size)
+        #expect(layer.bounds.size == ViewHost<EyePreview>.size)
         let picture = try TestPicture.split()
         client.preview.receive(Self.frame(picture))
         #expect(await waitUntil { layer.picture === picture })
@@ -118,41 +118,4 @@ struct EyePreviewTests {
     private static func frame(_ picture: CVPixelBuffer) -> EyeStreamEvent {
         .frame(EyeFrame(pixelBuffer: picture, receivedAt: Date(), sequence: 1))
     }
-}
-
-/// SwiftUIの部品を、画面に出さずに組み立てます。
-@MainActor
-private struct PreviewScreen {
-    static let size = CGSize(width: 120, height: 80)
-    #if os(macOS)
-    private let host: NSHostingView<EyePreview>
-
-    init(_ preview: EyePreview) {
-        host = NSHostingView(rootView: preview)
-        host.frame = CGRect(origin: .zero, size: Self.size)
-        host.layoutSubtreeIfNeeded()
-    }
-
-    func previewLayer() -> EyePreviewLayer? { Self.search(host) }
-
-    private static func search(_ view: NSView) -> EyePreviewLayer? {
-        if let layer = view.layer as? EyePreviewLayer { return layer }
-        return view.subviews.lazy.compactMap(search).first
-    }
-    #else
-    private let window = UIWindow(frame: CGRect(origin: .zero, size: Self.size))
-
-    init(_ preview: EyePreview) {
-        window.rootViewController = UIHostingController(rootView: preview.ignoresSafeArea())
-        window.isHidden = false
-        window.layoutIfNeeded()
-    }
-
-    func previewLayer() -> EyePreviewLayer? { Self.search(window) }
-
-    private static func search(_ view: UIView) -> EyePreviewLayer? {
-        if let layer = view.layer as? EyePreviewLayer { return layer }
-        return view.subviews.lazy.compactMap(search).first
-    }
-    #endif
 }
