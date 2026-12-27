@@ -1,5 +1,6 @@
 import Foundation
 import Network
+import simd
 @testable import XrealEye
 
 /// 試験用の模擬センサーです。この機器自身（127.0.0.1）でだけ待ち受け、1Sと同じ形で頭の動きを送り続けます。
@@ -64,6 +65,8 @@ final class MockMotionSensor: @unchecked Sendable {
         }
     }
 
+    /// メガネの時計の時刻と、頭の本当の向きです。
+    var current: (timestamp: UInt64, orientation: simd_quatd) { queue.sync { (head.timestamp, head.orientation) } }
     var connectionCount: Int { queue.sync { accepted } }
     var isConnected: Bool { queue.sync { connection != nil } }
     /// 相手から受け取ったバイト数です。

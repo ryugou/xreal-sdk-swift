@@ -197,6 +197,22 @@ struct HeadTrackerTests {
         #expect(harness.tracker.pose() != nil)
     }
 
+    @Test func コマを撮影したときの姿勢を後から求める() async throws {
+        let harness = try await Harness()
+        await harness.startTracking()
+        harness.sensor.turn([0, 1, 0])
+        #expect(await waitUntil { (harness.heading ?? 0) > 0.2 })
+        let (capturedAt, orientation) = harness.sensor.current
+        #expect(await waitUntil { (harness.heading ?? 0) > orientation.heading + 0.3 })
+        let frame = EyeFrame(
+            pixelBuffer: try TestPicture.split(), receivedAt: Date(), capturedAt: capturedAt, sequence: 1)
+        let pose = try #require(harness.tracker.pose(for: frame))
+        #expect(simd_quatd(vector: SIMD4<Double>(pose.orientation.vector)).angle(to: orientation) < 0.01)
+        harness.tracker.stop()
+        #expect(await waitUntil { harness.phase == .stopped })
+        #expect(harness.tracker.pose(for: frame) == nil)
+    }
+
     @Test func 値が届いている間にいくつものスレッドから使っても姿勢が壊れない() async throws {
         let harness = try await Harness()
         await harness.startTracking()

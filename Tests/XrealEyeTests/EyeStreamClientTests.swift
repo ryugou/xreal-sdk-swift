@@ -52,6 +52,7 @@ struct EyeStreamClientTests {
         #expect(await harness.waitForLive(frames: 10))
         let frame = try #require(harness.recorder.lastFrame)
         #expect(PixelProbe.matches(frame.pixelBuffer, left: .red, right: .blue))
+        #expect(frame.capturedAt == frame.sequence * MockGlasses.captureInterval)
         #expect(harness.recorder.interruptions.isEmpty)
         _ = await harness.client.stopAndConfirm()
     }
@@ -398,15 +399,20 @@ struct EyeStreamClientTests {
             guard case let .frame(frame, generation) = event else { return }
             seen.mutate { $0.append(Seen(generation: generation, sequence: frame.sequence)) }
         }
+        func submit(_ generation: Int) {
+            let tag = EyeDecodeLoop.Tag(
+                generation: generation, parameterSets: clip.parameterSets, receivedAt: Date(), capturedAt: 0)
+            for unit in units { loop.submit(unit, tag: tag) }
+        }
         let stale = loop.reset()
         let current = loop.reset()
-        for unit in units { loop.submit(unit, parameterSets: clip.parameterSets, generation: stale, receivedAt: Date()) }
-        for unit in units { loop.submit(unit, parameterSets: clip.parameterSets, generation: current, receivedAt: Date()) }
+        submit(stale)
+        submit(current)
         #expect(await waitUntil { seen.value.count == 4 })
         #expect(seen.value == (1...4).map { Seen(generation: current, sequence: UInt64($0)) })
 
         let next = loop.reset()
-        for unit in units { loop.submit(unit, parameterSets: clip.parameterSets, generation: next, receivedAt: Date()) }
+        submit(next)
         #expect(await waitUntil { seen.value.count == 8 })
         #expect(Array(seen.value.suffix(4)) == (1...4).map { Seen(generation: next, sequence: UInt64($0)) })
     }

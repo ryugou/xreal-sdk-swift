@@ -8,17 +8,17 @@ extension EyeRecorder {
     /// 受信とはつながず、試験で渡したコマだけを書き込みます。
     convenience init(
         to url: URL, resolution: EyeRecordingResolution = .high, includesAudio: Bool = false,
-        compose: (@Sendable (CIImage) -> CIImage)? = nil
+        compose: (@Sendable (CIImage, EyeFrame) -> CIImage)? = nil
     ) throws(EyeRecordingError) {
         try self.init(EyeStreamClient { _ in }, to: url, resolution: resolution, includesAudio: includesAudio, compose: compose)
     }
 
     // 試験は実際の速さより速く進むため、前に渡した分を書き込み終え、次の準備が整うのを待ってから渡し、書き込みが終わるまで待ちます。
 
-    func appendAndWait(_ picture: CVPixelBuffer, at time: CMTime) async {
+    func appendAndWait(_ picture: CVPixelBuffer, capturedAt: UInt64 = 0, at time: CMTime) async {
         await drain()
         _ = await waitUntil { video.isReadyForMoreMediaData }
-        append(picture, at: time)
+        append(EyeFrame(picture, capturedAt: capturedAt), at: time)
         await drain()
     }
 
@@ -52,7 +52,7 @@ extension EyeRecorder {
         // 失敗したことは、続きのコマを渡してから分かります。
         try #require(await waitUntil {
             time = time + CMTime(value: 1, timescale: 30)
-            recorder.append(picture, at: time)
+            recorder.append(EyeFrame(picture), at: time)
             return recorder.writer.status == .failed
         })
         return recorder
@@ -66,5 +66,11 @@ extension EyeRecorder {
         } catch {
             return error
         }
+    }
+}
+
+extension EyeFrame {
+    init(_ picture: CVPixelBuffer, capturedAt: UInt64 = 0) {
+        self.init(pixelBuffer: picture, receivedAt: Date(), capturedAt: capturedAt, sequence: 1)
     }
 }

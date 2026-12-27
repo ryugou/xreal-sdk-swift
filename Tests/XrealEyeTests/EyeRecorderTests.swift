@@ -70,7 +70,7 @@ struct EyeRecorderTests {
 
     @Test func 重ねた画像を映像と同じ範囲で書き込む() async throws {
         let file = TemporaryFile()
-        let recorder = try EyeRecorder(to: file.url, resolution: .low) { camera in
+        let recorder = try EyeRecorder(to: file.url, resolution: .low) { camera, _ in
             // 原点は左下です。上半分だけに、映像の範囲を超える白い画像を重ねます。
             CIImage(color: .white).cropped(to: CGRect(x: -100, y: camera.extent.midY, width: 1000, height: 1000)).composited(over: camera)
         }
@@ -80,6 +80,26 @@ struct EyeRecorderTests {
         let white = PixelColor(red: 255, green: 255, blue: 255)
         for (x, y, expected) in [(200, 90, white), (440, 90, white), (200, 270, .red), (440, 270, .blue), (40, 90, .black), (600, 270, .black)] {
             #expect(try #require(PixelProbe.color(in: picture, x: x, y: y)).isClose(to: expected, tolerance: 24))
+        }
+    }
+
+    @Test func 重ねる画像をそのコマに合わせて作れる() async throws {
+        let file = TemporaryFile()
+        let recorder = try EyeRecorder(to: file.url, resolution: .low) { camera, frame in
+            // 後のコマほど、左から広く白で覆います。
+            let width = camera.extent.width * CGFloat(frame.capturedAt) / 4
+            return CIImage(color: .white).cropped(to: CGRect(x: 0, y: 0, width: width, height: camera.extent.height)).composited(over: camera)
+        }
+        let picture = try TestPicture.split(left: .blue, right: .blue)
+        for index in 0..<5 { await recorder.appendAndWait(picture, capturedAt: UInt64(index), at: Self.time(index)) }
+        try await recorder.finish()
+        let movie = try await Movie(file.url)
+        #expect(movie.frames.count == 5)
+        for (index, frame) in movie.frames.enumerated() {
+            for column in 0..<4 {
+                let color = try #require(PixelProbe.color(in: frame.picture, x: 80 + column * 160, y: 180))
+                #expect(color.isClose(to: column < index ? PixelColor(red: 255, green: 255, blue: 255) : .blue, tolerance: 24))
+            }
         }
     }
 
@@ -196,15 +216,15 @@ struct EyeRecorderTests {
     @Test func 追いつかないときは古いコマから捨て途切れた映像で始めない() async throws {
         let file = TemporaryFile()
         let (drawing, gate) = (LockedBox(false), DispatchSemaphore(value: 0))
-        let recorder = try EyeRecorder(to: file.url, resolution: .low) { camera in
+        let recorder = try EyeRecorder(to: file.url, resolution: .low) { camera, _ in
             drawing.mutate { $0 = true }
             gate.wait()
             return camera
         }
         let (old, new) = (try TestPicture.split(), try TestPicture.split(left: .blue, right: .red))
-        recorder.append(old, at: Self.time(0))
+        recorder.append(EyeFrame(old), at: Self.time(0))
         #expect(await waitUntil { drawing.value })
-        for index in 1..<20 { recorder.append(index < 16 ? old : new, at: Self.time(index)) }
+        for index in 1..<20 { recorder.append(EyeFrame(index < 16 ? old : new), at: Self.time(index)) }
         for _ in 0..<20 { gate.signal() }
         try await recorder.finish()
         let movie = try await Movie(file.url)
@@ -218,8 +238,8 @@ struct EyeRecorderTests {
     @Test func いくつものスレッドから同時に渡しても続きを書き込む() async throws {
         let file = TemporaryFile()
         let recorder = try EyeRecorder(to: file.url, resolution: .low)
-        let frame = EyeFrame(pixelBuffer: try TestPicture.split(), receivedAt: Date(), sequence: 1)
-        await repeatConcurrently(5_000) { index in recorder.append(frame.pixelBuffer, at: Self.time(index % 10)) }
+        let frame = EyeFrame(try TestPicture.split())
+        await repeatConcurrently(5_000) { index in recorder.append(frame, at: Self.time(index % 10)) }
         await recorder.appendAndWait(try TestPicture.split(left: .blue, right: .red), at: Self.time(10))
         try await recorder.finish()
         #expect(try await Movie(file.url).frames.last?.shows(left: .blue, right: .red) == true)
@@ -228,19 +248,19 @@ struct EyeRecorderTests {
     @Test func 画像を作っている途中に渡した音声と終わりは渡した順に扱う() async throws {
         let file = TemporaryFile()
         let isComposing = LockedBox(false)
-        let recorder = try EyeRecorder(to: file.url, resolution: .low, includesAudio: true) { image in
+        let recorder = try EyeRecorder(to: file.url, resolution: .low, includesAudio: true) { image, _ in
             isComposing.mutate { $0 = true }
             Thread.sleep(forTimeInterval: 0.2)
             return image
         }
-        recorder.append(try TestPicture.split(), at: Self.time(0))
+        recorder.append(EyeFrame(try TestPicture.split()), at: Self.time(0))
         #expect(await waitUntil { isComposing.value })
         for index in 0..<10 {
             let sound = try TestSound.sine(frequency: 440, amplitude: 0.5, format: .init(48_000, 1), index: index)
             try recorder.append(sound, at: AVAudioTime(hostTime: CMClockConvertHostTimeToSystemUnits(Self.time(index))))
         }
         await recorder.drain()
-        recorder.append(try TestPicture.split(), at: Self.time(10))
+        recorder.append(EyeFrame(try TestPicture.split()), at: Self.time(10))
         try await recorder.finish()
         let movie = try await Movie(file.url)
         #expect(movie.frames.count == 2)
@@ -349,14 +369,14 @@ struct EyeRecorderTests {
 
     @Test(arguments: [0, 5]) func 書き込む画像を作れなければ理由を返し途中が抜けた動画を残さない(count: Int) async throws {
         let (file, isBroken, undrawable) = (TemporaryFile(), LockedBox(false), try UndrawableImage.make())
-        let recorder = try EyeRecorder(to: file.url, resolution: .low) { isBroken.value ? undrawable : $0 }
+        let recorder = try EyeRecorder(to: file.url, resolution: .low) { camera, _ in isBroken.value ? undrawable : camera }
         let picture = try TestPicture.split()
         for index in 0..<count { await recorder.appendAndWait(picture, at: Self.time(index)) }
         #expect(file.exists)
         // 続きのコマは、作れます。
         for (index, breaks) in [(count, true), (count + 1, false)] {
             recorder.queue.sync { isBroken.mutate { $0 = breaks } }
-            recorder.append(picture, at: Self.time(index))
+            recorder.append(EyeFrame(picture), at: Self.time(index))
         }
         let error = await recorder.finishFailure()
         guard case .writingFailed(let reason) = error else {
@@ -424,7 +444,7 @@ struct EyeRecorderTests {
         async let first: Void = recorder.finish()
         async let second: Void = recorder.finish()
         _ = try await (first, second)
-        recorder.append(try TestPicture.split(), at: Self.time(30))
+        recorder.append(EyeFrame(try TestPicture.split()), at: Self.time(30))
         try await recorder.finish()
         let movie = try await Movie(file.url)
         #expect(movie.frames.count == 1)

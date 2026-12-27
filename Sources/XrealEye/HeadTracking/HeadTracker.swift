@@ -8,7 +8,7 @@ import QuartzCore
 /// 向きは、描くたびに ``pose(predicting:)`` で読み取ります。左右の向きは時間とともに少しずつずれるため、``recenter(keepsHorizon:)`` で正面を合わせ直せるようにしてください。
 public final class HeadTracker: @unchecked Sendable {
     /// これより先の向きは求めません。単位は秒です。回り続けると仮定するため、長いほど外れやすくなります。
-    private static let longestPrediction = 0.1
+    static let longestPrediction = 0.1
 
     private let state: HeadTrackingState
     private let stream: MotionStream
@@ -54,6 +54,13 @@ public final class HeadTracker: @unchecked Sendable {
     /// - Parameter interval: 何秒後の姿勢を求めるかです。描いた画像が目に届くまでの時間を渡すと、頭を動かしたときの遅れが小さくなります。センサーの最後の値の時刻から、その0.1秒後までの間で求めます。それより前か後を求めると、近い方の端の姿勢になります。有限の数でない値では `nil` を返します。
     public func pose(predicting interval: TimeInterval = 0) -> HeadPose? {
         state.pose(predicting: interval)
+    }
+
+    /// コマを撮影したときの頭の姿勢です。どのスレッドからでも呼べます。
+    ///
+    /// 映像は撮影から遅れて届くため、いまの姿勢とは違います。追跡していない間と途切れている間、撮影から約2秒を過ぎたコマでは `nil` です。追い方と正面は、いまのものを使います。
+    public func pose(for frame: EyeFrame) -> HeadPose? {
+        state.pose(at: frame.capturedAt)
     }
 
     /// センサーの最後の値から何秒後の姿勢を求めるかです。`interval` が有限の数でなければ `nil` です。
@@ -120,5 +127,9 @@ private final class HeadTrackingState: @unchecked Sendable {
                   let ahead = HeadTracker.prediction(interval, after: CACurrentMediaTime() - receivedAt) else { return nil }
             return model.pose(after: ahead)
         }
+    }
+
+    func pose(at timestamp: UInt64) -> HeadPose? {
+        lock.withLock { phase == .tracking ? model.pose(at: timestamp) : nil }
     }
 }

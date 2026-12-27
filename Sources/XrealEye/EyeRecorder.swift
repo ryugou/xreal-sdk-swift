@@ -56,11 +56,11 @@ public final class EyeRecorder: @unchecked Sendable {
     public let url: URL
 
     private let size: CGSize
-    private let compose: (@Sendable (CIImage) -> CIImage)?
+    private let compose: (@Sendable (CIImage, EyeFrame) -> CIImage)?
     private let sounds = EyeSoundConverter()
     private let lock = NSLock()
     /// `lock` で守ります。
-    private var waiting: [(picture: CVPixelBuffer, time: CMTime)] = []
+    private var waiting: [(frame: EyeFrame, time: CMTime)] = []
 
     let queue = DispatchQueue(label: "eye.record", qos: .userInitiated)
     let video: AVAssetWriterInput
@@ -90,10 +90,10 @@ public final class EyeRecorder: @unchecked Sendable {
     ///   - url: 作るファイルの場所です。すでにファイルかリンクがあるときは、触れずに ``EyeRecordingError/cannotStart(_:)`` を投げます。
     ///   - resolution: 動画の大きさです。縦横の比が違うコマは、全体を収めて余白を黒にします。
     ///   - includesAudio: 音声も書き込むかどうかです。書き込むときは、``append(_:at:)`` で音声を渡します。
-    ///   - compose: 書き込む画像を、コマごとに作ります。仮想の映像を重ねるときに使います。受け取った画像と同じ範囲を書き込みます。録画のためのキューから呼びます。
+    ///   - compose: 書き込む画像を、コマごとに作ります。仮想の映像を重ねるときに使います。映像の画像と、そのコマを受け取ります。映像と同じ範囲を書き込みます。録画のためのキューから順に呼びます。
     public init(
         _ client: EyeStreamClient, to url: URL, resolution: EyeRecordingResolution = .high, includesAudio: Bool = false,
-        compose: (@Sendable (CIImage) -> CIImage)? = nil
+        compose: (@Sendable (CIImage, EyeFrame) -> CIImage)? = nil
     ) throws(EyeRecordingError) {
         guard url.isFileURL else { throw .invalidURL(url) }
         self.url = url
@@ -157,9 +157,9 @@ public final class EyeRecorder: @unchecked Sendable {
     }
 
     /// コマを書き込みます。渡した時刻に合わせて再生されます。
-    func append(_ picture: CVPixelBuffer, at time: CMTime) {
+    func append(_ frame: EyeFrame, at time: CMTime) {
         lock.withLock {
-            waiting.append((picture, time))
+            waiting.append((frame, time))
             if waiting.count > Self.maxWaitingFrames { waiting.removeFirst() }
         }
         queue.async { [self] in writeNextFrame() }
@@ -198,7 +198,7 @@ public final class EyeRecorder: @unchecked Sendable {
         guard let next = lock.withLock({ waiting.isEmpty ? nil : waiting.removeFirst() }),
               writer.status == .writing, closing.isEmpty, video.isReadyForMoreMediaData, next.time > lastTime else { return }
         let output: CVPixelBuffer
-        do { output = try render(next.picture) } catch { return fail(error as NSError) }
+        do { output = try render(next.frame) } catch { return fail(error as NSError) }
         if !hasRendered {
             hasRendered = true
             // 初めて描くときは、準備に時間がかかることがあります。その間に次のコマが届いていれば、途切れた映像で始まらないように、そちらから始めます。
@@ -239,13 +239,14 @@ public final class EyeRecorder: @unchecked Sendable {
     }
 
     /// 書き込む画像です。大きさを変えるときと、画像を作り直すときだけ描きます。
-    private func render(_ picture: CVPixelBuffer) throws -> CVPixelBuffer {
+    private func render(_ frame: EyeFrame) throws -> CVPixelBuffer {
+        let picture = frame.pixelBuffer
         let camera = CIImage(cvPixelBuffer: picture)
         if compose == nil, camera.extent.size == size { return picture }
         let output = try buffers.buffer(width: Int(size.width), height: Int(size.height))
-        let frame = CGRect(origin: .zero, size: size)
-        let area = AVMakeRect(aspectRatio: camera.extent.size, insideRect: frame)
-        let fitted = (compose?(camera) ?? camera).cropped(to: camera.extent)
+        let bounds = CGRect(origin: .zero, size: size)
+        let area = AVMakeRect(aspectRatio: camera.extent.size, insideRect: bounds)
+        let fitted = (compose?(camera, frame) ?? camera).cropped(to: camera.extent)
             .transformed(by: CGAffineTransform(
                 a: area.width / camera.extent.width, b: 0, c: 0, d: area.height / camera.extent.height,
                 tx: area.minX, ty: area.minY))
@@ -253,7 +254,7 @@ public final class EyeRecorder: @unchecked Sendable {
         destination.colorSpace = camera.colorSpace
         // `render(_:to:bounds:colorSpace:)` は、描けなくても何も知らせません。
         try context.startTask(
-            toRender: fitted.composited(over: CIImage(color: .black).cropped(to: frame)), from: frame, to: destination, at: .zero
+            toRender: fitted.composited(over: CIImage(color: .black).cropped(to: bounds)), from: bounds, to: destination, at: .zero
         ).waitUntilCompleted()
         for key in [kCVImageBufferColorPrimariesKey, kCVImageBufferTransferFunctionKey, kCVImageBufferYCbCrMatrixKey] {
             if let value = CVBufferCopyAttachment(picture, key, nil) { CVBufferSetAttachment(output, key, value, .shouldPropagate) }

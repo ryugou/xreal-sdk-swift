@@ -16,6 +16,7 @@
 | 対象 | 読み取る | 変える |
 | --- | --- | --- |
 | ソフトウェアの版、DSPの版 | ``GlassesControl/softwareVersion()``、``GlassesControl/dspVersion()`` | できません。 |
+| カメラと左右の目の位置、向き、視野（校正値） | ``GlassesControl/calibration()`` | できません。 |
 | 画面の見せ方（2D、3D） | ``GlassesControl/displayMode()`` | ``GlassesControl/setDisplayMode(_:)`` |
 | 画面の明るさ | できません。 | ``GlassesControl/setBrightness(_:)`` |
 | レンズの調光 | できません。 | ``GlassesControl/setDimming(_:)`` |
@@ -122,6 +123,8 @@ try await control.setDisplayMode(.stereo)
 try await control.setDisplayMode(.mono)
 ```
 
+左右の目の画像を描くときの視点は、校正値から求めます（<doc:AligningWithCamera>）。
+
 - メガネが受け付けた後、画面は約2秒途切れてから切り替わります。[Linuxでの記録](https://github.com/kevindurb/xreal-linux/blob/241b0be3dc74900d0dc52ea06cf6b013c1a49087/docs/findings.md#mode-changes-mapped-to-traffic-watcher-run-3)では、画面がいったん外れ、3840×1080だけを受け付ける画面としてつながり直しました。iPhoneが3840×1080で出力するかどうかは、実機で確かめていません。
 - 3Dのままにすると、ふつうの画面も左右の半分ずつに分かれて見えます。アプリを終えるときと背面に移るときは、``GlassesDisplayMode/mono`` に戻してください。
 - ケーブルを挿し直すと、2Dに戻ります（[xreal-linuxの記録](https://github.com/kevindurb/xreal-linux/blob/241b0be3dc74900d0dc52ea06cf6b013c1a49087/docs/findings.md#what-happened-when-the-camera-sequence-was-repeated-2026-10-08)）。理由の分からないまま2Dに戻った[記録](https://github.com/kevindurb/xreal-linux/blob/241b0be3dc74900d0dc52ea06cf6b013c1a49087/docs/findings.md#starting-the-imu-and-vsync-before-the-camera-changes-nothing-the-wearing-state-is-not-what-it-seemed-2026-10-08)もあります。``GlassesControlPhase/connected`` になったときと、``GlassesEvent/displaySignal(isPresent:)`` で画面が届き始めたときに、``GlassesControl/displayMode()`` で確かめてください。
@@ -144,7 +147,7 @@ try await control.setDisplayMode(.mono)
 
 - 接続が4秒以内に整わないとき
 - 接続が切れたとき
-- メガネが応答しないとき。応答は3秒待ちます。10秒間何も届かなければ、メガネが応答するかどうかを確かめます。
+- メガネが応答しないとき。応答は3秒待ちます。大きい校正値だけは10秒待ちます。10秒間何も届かなければ、メガネが応答するかどうかを確かめます。
 
 メガネを差した直後の10〜40秒は、接続できても応答しないことがあります（[Screen-XREAL-1Sの記録](https://github.com/nikryden/Screen-XREAL-1S/blob/dd7ffc93652355331c2b2dba28551de9d17f6363/docs/findings/xreal-sdk-reference.md#1-connecting-to-one-series-glasses-windows)）。その間は理由が ``GlassesInterruption/noData`` になり、メガネが応答すると ``GlassesControlPhase/connected`` に変わります。
 

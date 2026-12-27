@@ -24,13 +24,13 @@ struct EyePreviewTests {
     }
 
     @Test func 途切れると表示を消す() async throws {
-        let harness = try await EyeHarness(timing: EyeHarness.timing { $0.retryDelays = [60] }) {
-            $0.closeVideoAfterFrames = 10
-        }
+        let harness = try await EyeHarness(timing: EyeHarness.timing { $0.retryDelays = [60] })
         let layer = EyePreviewLayer()
         layer.connect(to: harness.client.preview, contentMode: .fit)
         harness.client.start()
         #expect(await waitUntil { layer.picture != nil })
+        // 画面の処理が遅れても表示を見逃さないよう、表示を確かめてから切ります。
+        harness.glasses.setBehavior { $0.closeVideoAfterFrames = 0 }
         #expect(await harness.waitForInterruption { _ in true })
         #expect(await waitUntil { layer.picture == nil })
         harness.client.stop()

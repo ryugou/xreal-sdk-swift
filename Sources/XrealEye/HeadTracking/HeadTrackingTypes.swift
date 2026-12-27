@@ -24,6 +24,9 @@ public enum HeadTrackingPhase: Equatable, Sendable {
 
 /// 頭の姿勢です。
 public struct HeadPose: Equatable, Sendable {
+    /// 正面を向いた姿勢です。
+    public static let front = HeadPose(orientation: simd_quatf(ix: 0, iy: 0, iz: 0, r: 1))
+
     /// 正面を基準にした、頭の向きです。
     ///
     /// 座標は、右がX、上がY、手前がZです。SceneKitとRealityKitのカメラと同じ向きなので、カメラの向きにそのまま使えます。

@@ -6,6 +6,8 @@ struct EyeStreamTiming: Equatable, Sendable {
     var connectTimeout: TimeInterval
     /// 要求への応答が届くまでの時間です。
     var replyTimeout: TimeInterval
+    /// 校正値が届くまでの時間です。約220 KBあり、ほかの応答より長くかかります。
+    var calibrationTimeout: TimeInterval
     /// 開始が受け付けられてから、最初のコマを復号できるまでの時間です。
     var firstFrameTimeout: TimeInterval
     /// 受信中に新しいコマがこの間届かなければ、途切れとして知らせます。
@@ -20,8 +22,8 @@ struct EyeStreamTiming: Equatable, Sendable {
     var tick: TimeInterval
 
     static let standard = EyeStreamTiming(
-        connectTimeout: 4, replyTimeout: 3, firstFrameTimeout: 6, stallTimeout: 2, reconnectAfterStall: 4,
-        idleTimeout: 10, retryDelays: [1, 2, 4, 8], tick: 0.25)
+        connectTimeout: 4, replyTimeout: 3, calibrationTimeout: 10, firstFrameTimeout: 6, stallTimeout: 2,
+        reconnectAfterStall: 4, idleTimeout: 10, retryDelays: [1, 2, 4, 8], tick: 0.25)
 
     func retryDelay(afterFailures failures: Int) -> TimeInterval {
         guard let last = retryDelays.last else { return 1 }

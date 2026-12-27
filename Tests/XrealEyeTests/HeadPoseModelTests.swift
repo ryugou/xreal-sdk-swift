@@ -20,6 +20,10 @@ struct HeadPoseModelTests {
         return model
     }
 
+    private func pose(_ model: HeadPoseModel, at timestamp: UInt64) throws -> simd_quatd {
+        simd_quatd(vector: SIMD4<Double>(try #require(model.pose(at: timestamp)).orientation.vector))
+    }
+
     @Test func 値が届くまで姿勢はない() {
         var model = HeadPoseModel(mode: .zeroDoF)
         #expect(!model.hasPose)
@@ -112,5 +116,89 @@ struct HeadPoseModelTests {
         for sample in head.move(for: 0.1) { model.update(sample) }
         #expect(abs(try pose(model).heading) < degrees(0.01))
         #expect(abs(try pose(model).elevation - degrees(20)) < degrees(0.2))
+    }
+
+    // MARK: - 過去の時刻の姿勢
+
+    @Test mutating func 過去の時刻を渡すと値の間の時刻でもそのときの姿勢を求める() throws {
+        var model = HeadPoseModel(mode: .threeDoF)
+        for sample in head.move(for: 1) { model.update(sample) }
+        var truth: [(timestamp: UInt64, orientation: simd_quatd)] = []
+        for step in 0..<1900 {
+            let time = Double(step) / 1000
+            model.update(head.next([sin(5 * time), 2 * cos(3 * time), 0.5]))
+            truth.append((head.timestamp, head.orientation))
+        }
+        for moment in truth {
+            #expect(try pose(model, at: moment.timestamp).angle(to: moment.orientation) < degrees(0.2))
+            #expect(try pose(model, at: moment.timestamp - 300_000).angle(to: moment.orientation) < degrees(0.2))
+        }
+    }
+
+    @Test mutating func 揺れを抑えるときの過去の姿勢はそのとき求めたものと同じになる() throws {
+        var model = HeadPoseModel(mode: .stabilizedZeroDoF)
+        for sample in head.move(for: 1) { model.update(sample) }
+        var seen: [(timestamp: UInt64, pose: simd_quatd)] = []
+        for _ in 0..<1000 {
+            model.update(head.next([0, 1, 0]))
+            seen.append((head.timestamp, try pose(model)))
+        }
+        for moment in seen { #expect(try pose(model, at: moment.timestamp).angle(to: moment.pose) < degrees(0.01)) }
+    }
+
+    @Test mutating func 過去の姿勢もいまの正面と追い方で求める() throws {
+        var model = turnedModel(.threeDoF)
+        // 左に40度向いたまま、上に10度まで向いた時刻です。
+        let past = head.timestamp - 500_000_000
+        #expect(abs(try pose(model, at: past).heading - degrees(40)) < degrees(0.2))
+        model.recenter(keepsHorizon: true)
+        #expect(abs(try pose(model, at: past).heading) < degrees(0.2))
+        #expect(abs(try pose(model, at: past).elevation - degrees(10)) < degrees(0.2))
+        for mode in [HeadTrackingMode.zeroDoF, .stabilizedZeroDoF] {
+            model.mode = mode
+            #expect(try pose(model, at: past).angle(to: .identity) < 1e-6)
+        }
+    }
+
+    @Test mutating func 約2秒より前と先すぎる時刻の姿勢は求めない() throws {
+        var model = HeadPoseModel(mode: .threeDoF)
+        #expect(model.pose(at: head.timestamp) == nil)
+        for sample in head.move(for: 2) + head.move([0, 1, 0], for: 1) { model.update(sample) }
+        let now = head.timestamp
+        #expect(model.pose(at: now - 1_990_000_000) != nil)
+        #expect(model.pose(at: now - 2_010_000_000) == nil)
+        // 少し先なら、同じ速さで回り続けるものとして求めます。
+        #expect(abs(try pose(model, at: now + 50_000_000).heading - 1.05) < 0.005)
+        #expect(model.pose(at: now + 100_000_000) != nil)
+        #expect(model.pose(at: now + 101_000_000) == nil)
+        for timestamp in [0, .max, now ^ (1 << 63)] as [UInt64] { #expect(model.pose(at: timestamp) == nil) }
+    }
+
+    @Test mutating func 順番が前後した値と同じ時刻の値は過去の姿勢を変えない() throws {
+        var model = turnedModel(.threeDoF)
+        let now = head.timestamp
+        let before = try pose(model, at: now)
+        for timestamp in [now - 20_000_000, now - 1, now] {
+            model.update(MotionSample(timestamp: timestamp, angularVelocity: [9, 9, 9], acceleration: [0, 9.81, 0]))
+            #expect(try pose(model, at: now).angle(to: before) < 1e-6)
+        }
+    }
+
+    @Test mutating func 時刻が大きく飛ぶと前の記録から求めない() throws {
+        var model = turnedModel(.threeDoF)
+        let before = head.timestamp
+        head.skip(0.2)
+        for sample in head.move(for: 0.1) { model.update(sample) }
+        #expect(model.pose(at: before) == nil)
+        #expect(model.pose(at: before + 100_000_000) == nil)
+        #expect(model.pose(at: head.timestamp - 50_000_000) != nil)
+        // メガネを差し直して時計が戻っても、ありえない時刻が届いても続けます。
+        for timestamp in [5, 5 + (1 << 63), .max, 7] as [UInt64] {
+            model.update(MotionSample(timestamp: timestamp, angularVelocity: .zero, acceleration: [0, 9.81, 0]))
+            #expect(model.pose(at: timestamp) != nil)
+            #expect(model.pose(at: head.timestamp) == nil)
+        }
+        model.reset()
+        #expect(model.pose(at: 7) == nil)
     }
 }

@@ -29,6 +29,8 @@ public struct EyeFrame: @unchecked Sendable {
     public let pixelBuffer: CVPixelBuffer
     /// 映像のデータを受け取った時刻です。この機器の時計で測ります。
     public let receivedAt: Date
+    /// 撮影した時刻です。頭の動きと同じ、メガネの時計で測ります。単位はナノ秒です。
+    let capturedAt: UInt64
     /// 1回の接続の中での通し番号です。1から数えます。
     let sequence: UInt64
 }

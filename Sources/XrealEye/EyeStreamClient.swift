@@ -250,22 +250,22 @@ public final class EyeStreamClient: @unchecked Sendable {
     /// 映像メッセージを復号に回します。開始を送る前（停止し直している間を含む）に届いたものは、パラメータの組だけ覚えて捨てます。
     private func handleVideo(_ message: EyeMessage, receivedAt: Date) {
         guard message.kind == EyeProtocol.videoKind else { return }
-        let annexB: Data
+        let packet: EyeVideoPacket
         do {
-            annexB = try EyeVideoPacket.annexB(from: message.payload)
+            packet = try EyeVideoPacket(message.payload)
         } catch {
             lastIssue = error
             return
         }
-        let output = parser.consume(annexB: annexB)
+        let output = parser.consume(annexB: packet.annexB)
         guard stage.acceptsVideo, !output.accessUnits.isEmpty else { return }
         guard let sets = parser.parameterSets else {
             lastIssue = .parameterSetsMissing
             return
         }
-        for unit in output.accessUnits {
-            decodeLoop.submit(unit, parameterSets: sets, generation: generation, receivedAt: receivedAt)
-        }
+        let tag = EyeDecodeLoop.Tag(
+            generation: generation, parameterSets: sets, receivedAt: receivedAt, capturedAt: packet.capturedAt)
+        for unit in output.accessUnits { decodeLoop.submit(unit, tag: tag) }
     }
 
     /// 復号の結果を反映します。接続や開始の応答だけでは受信中（live）とせず、コマが届いて初めて受信中にします。

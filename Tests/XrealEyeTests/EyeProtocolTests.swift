@@ -74,7 +74,7 @@ struct EyeProtocolTests {
     @Test(arguments: [
         (.startStream, 0x2781, [0x1A, 0x00]), (.stopStream, 0x2782, [0x1A, 0x00]),
         (.softwareVersion, 0x271D, [0x18, 0x00]), (.dspVersion, 0x272D, [0x18, 0x00]),
-        (.displayMode, 0x2821, [0x18, 0x00]),
+        (.displayMode, 0x2821, [0x18, 0x00]), (.calibration, 0x271F, [0x18, 0x00]),
         (.setBrightness(0), 0x271C, [0x1A, 0x02, 0x08, 0x00]), (.setBrightness(9), 0x271C, [0x1A, 0x02, 0x08, 0x09]),
         (.setDimming(.clear), 0x2727, [0x1A, 0x02, 0x08, 0x00]), (.setDimming(.medium), 0x2727, [0x1A, 0x02, 0x08, 0x01]),
         (.setDimming(.dark), 0x2727, [0x1A, 0x02, 0x08, 0x02]),
@@ -174,14 +174,19 @@ struct EyeProtocolTests {
 
     // MARK: - 映像メッセージ
 
-    @Test func 映像メッセージの付帯情報の後ろをHEVCとして取り出す() throws {
-        let payload = Data(repeating: 0xEE, count: 97) + Data([0, 0, 0, 1, 0x40, 0x01])
-        #expect(try EyeVideoPacket.annexB(from: payload) == Data([0, 0, 0, 1, 0x40, 0x01]))
+    @Test func 映像メッセージの付帯情報から撮影した時刻を読み後ろをHEVCとして取り出す() throws {
+        let time = Data([0x08, 0x07, 0x06, 0x05, 0x04, 0x03, 0x02, 0x01])
+        let metadata = Data(repeating: 0xEE, count: 24) + time + Data(repeating: 0xEE, count: 65)
+        // 先頭の番号が0でないデータも読めるように、前にほかのバイトを付けて切り出します。
+        let payload = (Data([0xAA]) + metadata + Data([0, 0, 0, 1, 0x40, 0x01])).dropFirst()
+        let packet = try EyeVideoPacket(payload)
+        #expect(packet.capturedAt == 0x0102_0304_0506_0708)
+        #expect(packet.annexB == Data([0, 0, 0, 1, 0x40, 0x01]))
     }
 
     @Test func 付帯情報より短い映像メッセージは拒む() {
         #expect(throws: EyeVideoIssue.messageTooShort(length: 96, minimum: 97)) {
-            try EyeVideoPacket.annexB(from: Data(count: 96))
+            try EyeVideoPacket(Data(count: 96))
         }
     }
 

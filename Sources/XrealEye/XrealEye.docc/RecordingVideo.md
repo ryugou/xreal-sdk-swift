@@ -121,15 +121,15 @@ final class EyeMicrophone {
 
 ## 画像を重ねる
 
-`compose` で、書き込む画像をコマごとに作ります。受け取る画像と同じ大きさで返します。原点は左下です。
+`compose` で、書き込む画像をコマごとに作ります。映像の画像と、元の ``EyeFrame`` を受け取り、同じ大きさの画像を返します。原点は左下です。
 
 ```swift
-let recorder = try EyeRecorder(client, to: url) { camera in
+let recorder = try EyeRecorder(client, to: url) { camera, _ in
     overlay.composited(over: camera)
 }
 ```
 
-`overlay` は、重ねる `CIImage` です。受け取った画像を使わずに返すと、仮想の映像だけの動画になります。現実の物体に位置を合わせる機能はありません。
+`overlay` は、重ねる `CIImage` です。受け取った画像を使わずに返すと、仮想の映像だけの動画になります。現実の場所に合わせて重ねる方法は <doc:AligningWithCamera> に記載します。
 
 ## 動画の内容
 

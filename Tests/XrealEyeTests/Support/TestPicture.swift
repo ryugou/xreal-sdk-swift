@@ -5,6 +5,13 @@ import QuartzCore
 import Testing
 @testable import XrealEye
 
+extension EyeFrame {
+    /// 撮影した時刻を確かめない試験のコマです。
+    init(pixelBuffer: CVPixelBuffer, receivedAt: Date, sequence: UInt64) {
+        self.init(pixelBuffer: pixelBuffer, receivedAt: receivedAt, capturedAt: 0, sequence: sequence)
+    }
+}
+
 /// 試験用の画像です。画面を使わずに、作った画像と描いた結果の画素を確かめます。
 enum TestPicture {
     /// 左半分と右半分を塗り分けた画像です。
