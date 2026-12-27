@@ -3,7 +3,7 @@ import simd
 import Testing
 @testable import XrealEye
 
-/// 描いた後に頭が動いた分を合わせて、画面に出すことを確かめます。
+/// 描いた後に頭が動いた分を合わせた画像と、板を、正しい順に重ねて画面に出すことを確かめます。
 @MainActor
 struct SpaceCompositorTests {
     @Test(arguments: [
@@ -61,5 +61,71 @@ struct SpaceCompositorTests {
         }
         // 青は一様に描いたので、ずらしても変わりません。
         #expect(bench.screen.colors.allSatisfy { $0.blue == 255 })
+    }
+
+    // MARK: - 板
+
+    @Test func 後に並べた板ほど手前に出す() async throws {
+        let panels = [try GlassesPanel.centered(.red), try GlassesPanel.centered(.blue)]
+        for order in [panels, panels.reversed()] {
+            let bench = try SpaceBench(order)
+            await bench.refresh()
+            #expect(bench.screen.color(x: 32, y: 18) == (order[0] === panels[0] ? .blue : .red))
+            #expect(bench.screen.color(x: 2, y: 2) == .black)
+        }
+    }
+
+    @Test func 物体の手前と奥を選べる() async throws {
+        let green = PixelColor(red: 0, green: 200, blue: 0)
+        let (front, back) = (try GlassesPanel.centered(.red), try GlassesPanel.centered(.blue))
+        back.isBehindObjects = true
+        // 左半分に物体を描き、右半分は透明にします。
+        let bench = try SpaceBench([front, back]) { frame in
+            let texture = frame.targets[0].texture
+            let half = texture.width / 2
+            try? await TestTexture(texture).fill(alpha: { x, _ in x < half ? 255 : 0 }) { x, _ in x < half ? green : .black }
+        }
+        await bench.refresh()
+        #expect(bench.screen.color(x: 26, y: 18) == .red)
+        #expect(bench.screen.color(x: 38, y: 18) == .red)
+        // 手前の板をどけると、物体と、その奥の板が見えます。
+        try front.move(to: [0, 5, -1])
+        await bench.refresh()
+        #expect(bench.screen.color(x: 26, y: 18).isClose(to: green, tolerance: 1))
+        #expect(bench.screen.color(x: 38, y: 18) == .blue)
+        #expect(bench.screen.color(x: 2, y: 18).isClose(to: green, tolerance: 1))
+        #expect(bench.screen.color(x: 62, y: 18) == .black)
+    }
+
+    @Test func 奥に板がなければ描いた画像のアルファを使わない() async throws {
+        let bench = try SpaceBench([try GlassesPanel.centered(.red)]) { frame in
+            try? await TestTexture(frame.targets[0].texture).fill(alpha: { _, _ in 0 }) { _, _ in .blue }
+        }
+        await bench.refresh()
+        #expect(bench.screen.color(x: 2, y: 2).isClose(to: .blue, tolerance: 1))
+        #expect(bench.screen.color(x: 32, y: 18) == .red)
+    }
+
+    @Test func 半透明の板と物体を画面の値のまま重ねる() async throws {
+        let white = PixelColor(red: 250, green: 250, blue: 250)
+        // 濃さ0.4の黒と、濃さ0.6の灰色です。色には、濃さを掛けてあります。
+        for (color, alpha, expected) in [(PixelColor.black, UInt8(102), 150), (PixelColor(red: 60, green: 60, blue: 60), 153, 160)] {
+            let bench = try SpaceBench([try GlassesPanel.centered(white), try GlassesPanel.centered(color, alpha: alpha)])
+            await bench.refresh()
+            let level = UInt8(expected)
+            #expect(bench.screen.color(x: 32, y: 18).isClose(to: PixelColor(red: level, green: level, blue: level), tolerance: 1))
+            #expect(bench.screen.isOpaque)
+        }
+        // 半透明の物体も同じです。光の強さが0.2（画面の値では124）の灰色を、濃さ0.5で描いた画素です。
+        let back = try GlassesPanel.centered(white)
+        back.isBehindObjects = true
+        let bench = try SpaceBench([back]) { frame in
+            try? await TestTexture(frame.targets[0].texture).fill(alpha: { _, _ in 128 }) { _, _ in
+                PixelColor(red: 89, green: 89, blue: 89)
+            }
+        }
+        await bench.refresh()
+        #expect(bench.screen.color(x: 32, y: 18).isClose(to: PixelColor(red: 187, green: 187, blue: 187), tolerance: 2))
+        #expect(bench.screen.isOpaque)
     }
 }

@@ -1,3 +1,5 @@
+import CoreVideo
+import Foundation
 import Metal
 
 /// Metalが、理由を示さずに、求めたものを作れませんでした。GPUを使えない環境と、GPUの資源が足りないときに起きます。
@@ -25,15 +27,21 @@ struct MetalContext {
         library = try device.makeLibrary(source: source, options: nil)
     }
 
+    /// 透明なところから、先に描いたものが見えるように重ねる描き方です。
+    ///
     /// - Parameters:
     ///   - vertex: 頂点の場所を決める処理の名前です。
-    ///   - fragment: 画素の色を決める処理の名前です。
+    ///   - fragment: 画素の色を決める処理の名前です。色には、不透明度を掛けておきます。
     ///   - format: 描く先の画素の形式です。
-    func pipeline(vertex: String, fragment: String, format: MTLPixelFormat) throws -> any MTLRenderPipelineState {
+    func overlay(vertex: String, fragment: String, format: MTLPixelFormat) throws -> any MTLRenderPipelineState {
         let descriptor = MTLRenderPipelineDescriptor()
         descriptor.vertexFunction = library.makeFunction(name: vertex)
         descriptor.fragmentFunction = library.makeFunction(name: fragment)
-        descriptor.colorAttachments[0].pixelFormat = format
+        let color = descriptor.colorAttachments[0]!
+        color.pixelFormat = format
+        color.isBlendingEnabled = true
+        color.destinationRGBBlendFactor = .oneMinusSourceAlpha
+        color.destinationAlphaBlendFactor = .oneMinusSourceAlpha
         return try device.makeRenderPipelineState(descriptor: descriptor)
     }
 
@@ -57,14 +65,32 @@ extension MTLDevice {
 
     /// GPUだけが読み書きするテクスチャです。
     func makeTexture(_ format: MTLPixelFormat, width: Int, height: Int, usage: MTLTextureUsage) throws -> any MTLTexture {
+        let shape = try textureShape(format, width: width, height: height, usage: usage)
+        shape.storageMode = .private
+        guard let texture = makeTexture(descriptor: shape) else { throw MetalUnavailable() }
+        return texture
+    }
+
+    /// 画像の画素を、写さずに使うテクスチャです。画像は、GPUが使い終わるまで持ち続けます。
+    func makeTexture(sharing buffer: CVPixelBuffer, format: MTLPixelFormat, usage: MTLTextureUsage) throws -> any MTLTexture {
+        guard let surface = CVPixelBufferGetIOSurface(buffer)?.takeUnretainedValue() else {
+            throw NSError(status: kCVReturnPixelBufferNotMetalCompatible)
+        }
+        let shape = try textureShape(
+            format, width: CVPixelBufferGetWidth(buffer), height: CVPixelBufferGetHeight(buffer), usage: usage)
+        guard let texture = makeTexture(descriptor: shape, iosurface: surface, plane: 0) else { throw MetalUnavailable() }
+        return texture
+    }
+
+    private func textureShape(
+        _ format: MTLPixelFormat, width: Int, height: Int, usage: MTLTextureUsage
+    ) throws(UnsupportedTextureSize) -> MTLTextureDescriptor {
         guard (1...longestTextureSide).contains(width), (1...longestTextureSide).contains(height) else {
             throw UnsupportedTextureSize(width: width, height: height)
         }
-        let descriptor = MTLTextureDescriptor.texture2DDescriptor(
+        let shape = MTLTextureDescriptor.texture2DDescriptor(
             pixelFormat: format, width: width, height: height, mipmapped: false)
-        descriptor.usage = usage
-        descriptor.storageMode = .private
-        guard let texture = makeTexture(descriptor: descriptor) else { throw MetalUnavailable() }
-        return texture
+        shape.usage = usage
+        return shape
     }
 }

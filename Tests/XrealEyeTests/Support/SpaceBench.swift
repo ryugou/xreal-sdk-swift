@@ -12,46 +12,53 @@ final class SpaceBench: @unchecked Sendable {
 
     init(
         width: Int, height: Int, displayMode: GlassesDisplayMode, calibration: GlassesCalibration = .typical,
-        compositor: SpaceCompositor? = nil, pose: PoseScript = PoseScript(nil),
-        draw: @escaping @MainActor (GlassesSpaceFrame) async -> Void
+        compositor: SpaceCompositor? = nil, pose: PoseScript = PoseScript(nil), panels: [GlassesPanel] = [],
+        draw: (@MainActor (GlassesSpaceFrame) async -> Void)? = nil
     ) throws {
-        screen = try TestTexture(width: width, height: height)
+        screen = try TestTexture(width: width, height: height, pixelFormat: SpaceCompositor.screenFormat)
         loop = SpaceLoop(
-            SpaceContent(calibration: calibration, displayMode: displayMode, pose: pose.answer, draw: draw),
+            SpaceContent(calibration: calibration, displayMode: displayMode, pose: pose.answer, panels: panels, draw: draw),
             compositor: try compositor ?? SpaceCompositor.shared.get())
         loop.open()
+    }
+
+    /// 代表の校正値の目で見る、64×36画素の画面です。
+    convenience init(_ panels: [GlassesPanel], draw: (@MainActor (GlassesSpaceFrame) async -> Void)? = nil) throws {
+        try self.init(width: 64, height: 36, displayMode: .mono, panels: panels, draw: draw)
     }
 
     func show(_ content: SpaceContent) { loop.show(content) }
     func open() { loop.open() }
     func close() { loop.close() }
 
-    /// 画面を1回更新します。画像を出したら、GPUが描き終わるのを待って `true` を返します。
+    /// 画面を1回更新し、更新の処理とGPUが終わるのを待ちます。
     ///
     /// - Parameters:
     ///   - limit: 描き終わるのを、何秒まで待てるかです。0なら、待たずに前の画像を出します。省くと、負荷の高い環境の遅れを失敗と取り違えない長さにします。
     ///   - period: 期限から何秒後に画面に出るかです。
-    ///   - blocker: 渡すと、合図が1になるまで、GPUに描き終えさせません。描き終わりを待たずに戻ります。
-    @discardableResult
+    ///   - blocker: 渡すと、合図が1になるまで、GPUに描き終えさせません。GPUを待たずに戻ります。
     func refresh(
         waiting limit: TimeInterval = 30, period: TimeInterval = 1 / 60, blocker: (any MTLSharedEvent)? = nil
-    ) async -> Bool {
+    ) async {
         await withCheckedContinuation { continuation in
             queue.async { [self] in
-                var isPresented = false
                 let deadline = CACurrentMediaTime() + limit + SpaceLoop.composingTime
+                var submitted: (any MTLCommandBuffer)?
                 loop.refresh(screen.texture, deadline: deadline, displayTime: deadline + period) { commands in
-                    isPresented = true
-                    if let blocker {
-                        commands.encodeWaitForEvent(blocker, value: 1)
-                        continuation.resume(returning: true)
-                    } else {
-                        commands.addCompletedHandler { _ in continuation.resume(returning: true) }
-                    }
+                    if let blocker { commands.encodeWaitForEvent(blocker, value: 1) }
+                    submitted = commands
                 }
-                if !isPresented { continuation.resume(returning: false) }
+                if blocker == nil { submitted?.waitUntilCompleted() }
+                continuation.resume()
             }
         }
+    }
+}
+
+extension SpaceContent {
+    /// 代表の校正値の目で、追跡せずに見るものです。
+    init(_ panels: [GlassesPanel], draw: (@MainActor (GlassesSpaceFrame) async -> Void)? = nil) {
+        self.init(calibration: .typical, displayMode: .mono, pose: { _ in nil }, panels: panels, draw: draw)
     }
 }
 

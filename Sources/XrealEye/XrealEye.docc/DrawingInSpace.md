@@ -8,8 +8,8 @@
 | --- | --- |
 | 目的 | 左右の目の画像を描く手順と、メガネの画面を3Dに切り替える手順を示します。 |
 | 読む人 | 3Dの物体をメガネに見せるアプリの開発者です。 |
-| 範囲 | ``GlassesSpaceView`` の使い方です。カメラの映像から物体の場所を決める方法は、<doc:AligningWithCamera> に記載します。 |
-| 関連文書 | ``GlassesSpaceView``、<doc:ShowingOnGlasses>、<doc:TrackingHead>、<doc:ControllingGlasses> |
+| 範囲 | ``GlassesSpaceView`` で3Dの物体を描く方法です。動画や文字を出す方法は <doc:ShowingPanels> に、カメラの映像から物体の場所を決める方法は <doc:AligningWithCamera> に記載します。 |
+| 関連文書 | ``GlassesSpaceView``、<doc:ShowingPanels>、<doc:ShowingOnGlasses>、<doc:TrackingHead>、<doc:ControllingGlasses> |
 
 ``GlassesSpaceView`` は、メガネの画面が更新されるたびに、左右の目の視点、描く先のテクスチャ、画面に出る時刻の頭の姿勢を渡して、アプリの描く処理を呼びます。描き終えた画像は、部品が左右に並べ、描いた後に頭が動いた分を補正して画面に出します。
 
@@ -45,7 +45,7 @@ final class SceneDrawer {
     init(_ object: SCNNode) {
         eye.camera = SCNCamera()
         let scene = SCNScene()
-        scene.background.contents = UIColor.black
+        scene.background.contents = UIColor.clear
         scene.rootNode.addChildNode(eye)
         scene.rootNode.addChildNode(object)
         renderer.scene = scene
@@ -64,6 +64,7 @@ final class SceneDrawer {
             let pass = MTLRenderPassDescriptor()
             pass.colorAttachments[0].texture = target.texture
             pass.colorAttachments[0].loadAction = .clear
+            pass.colorAttachments[0].clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
             pass.colorAttachments[0].storeAction = .store
             let area = CGRect(x: 0, y: 0, width: target.texture.width, height: target.texture.height)
             renderer.render(atTime: frame.displayTime, viewport: area, commandBuffer: commands, passDescriptor: pass)
@@ -99,7 +100,7 @@ final class RealityDrawer {
         renderer = try RealityRenderer()
         renderer.entities.append(contentsOf: [eye, object])
         renderer.activeCamera = eye
-        renderer.cameraSettings.colorBackground = .color(CGColor(gray: 0, alpha: 1))
+        renderer.cameraSettings.colorBackground = .color(CGColor(gray: 0, alpha: 0))
         renderer.cameraSettings.antialiasing = .multisample4X
     }
 
@@ -139,7 +140,7 @@ final class RealityDrawer {
 | 呼ばれるとき | 画面が更新されるたびに、メインスレッドで呼ばれます。前の処理が終わっていない間は、呼ばれません。 |
 | 終わるとき | GPUが描き終わるのを待ってから戻ります。待たずに戻ると、描きかけの画像がメガネに出ます。 |
 | 間に合わないとき | 前の画像を、いまの頭の向きに合わせて出し直します。遅れて描き終えた画像は、次の更新で出します。 |
-| 塗りつぶし | テクスチャには前の画像が残っていることがあるため、全体を塗りつぶしてから描きます。黒いところは、メガネでは透けて見えます。 |
+| 塗りつぶし | テクスチャには前の画像が残っていることがあるため、全体を透明な黒で塗りつぶしてから描きます。何も描いていないところは、メガネでは透けて見えます。物体の奥に置いた板（<doc:ShowingPanels>）も、透明なところから見えます。 |
 | 物体の動き | ``GlassesSpaceFrame/displayTime`` から求めます。左右の目で同じ時刻を使います。 |
 | 場所 | 正面を基準にした座標です。右がX、上がY、手前がZで、単位はmです。 |
 
@@ -153,8 +154,8 @@ iPhoneの画面のための重い処理をメインスレッドで動かすと�
 | --- | --- |
 | 描く時間 | 画面の更新の間隔に収めます。60 Hzでは約16 msです。超えると、間に合わない更新が増え、補正しきれないずれが大きくなります。 |
 | 写る範囲 | 渡される視点では、画面より上下左右に1.5度ずつ広い範囲が写ります。描いた後にそれより大きく向きが変わると、画面の端が黒くなります。 |
-| 頭に付いてくる表示 | 一緒に描くと、補正した分だけ揺れて見えます。 |
-| 細かい文字 | 描いた画像をずらして出すため、わずかにぼけます。 |
+| 頭に付いてくる表示 | 一緒に描くと、補正した分だけ揺れて見えます。頭に固定した板（<doc:ShowingPanels>）に出します。 |
+| 細かい文字 | 描いた画像をずらして出すため、わずかにぼけます。板（<doc:ShowingPanels>）に出すと、はっきり見えます。 |
 
 ## メガネに出す
 

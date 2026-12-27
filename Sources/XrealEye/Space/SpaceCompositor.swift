@@ -1,89 +1,95 @@
 import Metal
 import simd
 
-/// 描き終えた画像を、いまの頭の向きに合わせてずらし、画面に並べます。
+/// 描き終えた画像と板を、いまの頭の向きに合わせて画面に並べます。
 final class SpaceCompositor: @unchecked Sendable {
+    /// 画面の画素の形式です。画面に出す値のまま重ねるため、光の強さには直さない形式を使います。
+    static let screenFormat = MTLPixelFormat.bgra8Unorm
     /// 1つだけ用意して、使い回します。用意できなければ、その理由です。
     static let shared = Result { try SpaceCompositor() }
+    /// 板を描く奥行きの範囲です。単位はmです。
+    private static let depths: (near: Float, far: Float) = (0.01, 1000)
 
     var device: any MTLDevice { context.device }
     let context: MetalContext
-    private let pipeline: any MTLRenderPipelineState
+    private let picturePipeline: any MTLRenderPipelineState
+    private let panelPipeline: any MTLRenderPipelineState
 
     init() throws {
-        context = try MetalContext(source: Self.shaders)
-        pipeline = try context.pipeline(vertex: "corner", fragment: "color", format: SpacePicturePool.pixelFormat)
+        context = try MetalContext(source: SpaceShaders.source)
+        picturePipeline = try context.overlay(vertex: "pictureCorner", fragment: "pictureColor", format: Self.screenFormat)
+        panelPipeline = try context.overlay(vertex: "panelCorner", fragment: "panelColor", format: Self.screenFormat)
     }
 
-    /// 画像を、画面の左から順に同じ幅で並べます。
+    /// 画像と板を重ね、画面の左から順に、目ごとに同じ幅で並べます。何も重ねないところは黒です。
     ///
     /// - Parameters:
-    ///   - pose: 画面に出るときの、頭の姿勢です。画像を描いたときから動いた分だけ、画像をずらします。
+    ///   - picture: 描き終えた画像です。描いたときから頭が動いた分だけ、ずらします。
+    ///   - panels: 奥から順に重ねる板です。
+    ///   - screens: 画面に並べる順の、画面の視点です。
+    ///   - pose: 画面に出るときの、頭の姿勢です。
     ///   - present: 描く命令を送る前に、画面に出す命令を加えます。
     func compose(
-        _ picture: SpacePicture, for pose: HeadPose, onto screen: any MTLTexture, present: (any MTLCommandBuffer) -> Void
+        _ picture: SpacePicture?, _ panels: [PanelPicture], on screens: [GlassesViewpoint], for pose: HeadPose,
+        onto target: any MTLTexture, present: (any MTLCommandBuffer) -> Void
     ) throws(MetalUnavailable) {
-        let (commands, encoder) = try context.startDrawing(onto: screen)
-        encoder.setRenderPipelineState(pipeline)
-        let width = Double(screen.width) / Double(picture.textures.count)
-        for (index, texture) in picture.textures.enumerated() {
+        let (commands, encoder) = try context.startDrawing(onto: target)
+        let width = Double(target.width) / Double(screens.count)
+        let behind = panels.filter(\.placement.isBehindObjects)
+        let inFront = panels.filter { !$0.placement.isBehindObjects }
+        for (eye, screen) in screens.enumerated() {
             encoder.setViewport(MTLViewport(
-                originX: Double(index) * width, originY: 0, width: width, height: Double(screen.height), znear: 0, zfar: 1))
-            var places = picture.layout.screens[index].places(for: pose, in: picture.layout.viewpoints[index], drawnFor: picture.pose)
-            encoder.setVertexBytes(&places, length: MemoryLayout.size(ofValue: places), index: 0)
-            encoder.setFragmentTexture(texture, index: 0)
-            encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
+                originX: Double(eye) * width, originY: 0, width: width, height: Double(target.height), znear: 0, zfar: 1))
+            for panel in behind { draw(panel, eye, on: screen, for: pose, with: encoder) }
+            if let picture { draw(picture, isOpaque: behind.isEmpty, eye, on: screen, for: pose, with: encoder) }
+            for panel in inFront { draw(panel, eye, on: screen, for: pose, with: encoder) }
         }
         encoder.endEncoding()
         present(commands)
         // GPUが読み終わるまで、次の画像に使い回されないようにします。
-        commands.addCompletedHandler { _ in withExtendedLifetime(picture) {} }
+        commands.addCompletedHandler { _ in withExtendedLifetime((picture, panels)) {} }
         commands.commit()
     }
 
-    /// パッケージの作り方によって、Metalのファイルを変換できないことがあるため、実行するときに変換します。
-    private static let shaders = """
-    #include <metal_stdlib>
-    using namespace metal;
-
-    struct Corner {
-        float4 position [[position]];
-        float3 place;
-    };
-
-    vertex Corner corner(uint index [[vertex_id]], constant float3x3 &places [[buffer(0)]]) {
-        float2 place = float2(index & 1, index >> 1);
-        return { float4(place.x * 2 - 1, 1 - place.y * 2, 0, 1), places * float3(place, 1) };
+    /// - Parameter isOpaque: 奥に板がなければ `true` です。画像のアルファを使わないので、アルファを書かない描き方でも、描いたとおりに出ます。
+    private func draw(
+        _ picture: SpacePicture, isOpaque: Bool, _ eye: Int, on screen: GlassesViewpoint, for pose: HeadPose,
+        with encoder: any MTLRenderCommandEncoder
+    ) {
+        // 見せ方を変えた直後は、枚数が違います。次の画像を描き終えるまで、あるほうの画像で間に合わせます。
+        let index = min(eye, picture.textures.count - 1)
+        var places = screen.places(for: pose, in: picture.layout.viewpoints[index], drawnFor: picture.pose)
+        encoder.setRenderPipelineState(picturePipeline)
+        encoder.setVertexBytes(&places, length: MemoryLayout.size(ofValue: places), index: 0)
+        var isOpaque = isOpaque
+        encoder.setFragmentBytes(&isOpaque, length: MemoryLayout.size(ofValue: isOpaque), index: 0)
+        encoder.setFragmentTexture(picture.textures[index], index: 0)
+        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
     }
 
-    /// 画素の間の色を、まわりの4×4画素から補います（Catmull-Rom）。隣り合う2画素だけから補うより、ぼけません。
-    fragment float4 color(Corner in [[stage_in]], texture2d<float> picture [[texture(0)]]) {
-        // 描いたときに後ろだった方向には、何も写っていません。
-        if (in.place.z <= 0) { return float4(0, 0, 0, 1); }
-        constexpr sampler linear(filter::linear, address::clamp_to_zero);
-        float2 size = float2(picture.get_width(), picture.get_height());
-        float2 pixel = in.place.xy / in.place.z * size - 0.5;
-        float2 t = fract(pixel);
-        float2 left = -t * (1 - t) * (1 - t) / 2;
-        float2 right = -t * t * (1 - t) / 2;
-        float2 middle = 1 - left - right;
-        // 真ん中の2画素は、間を1回で読みます。
-        float2 between = t * (0.5 + t * (2 - 1.5 * t)) / middle;
-        float2 base = pixel - t + 0.5;
-        float2 offsets[3] = { base - 1, base + between, base + 2 };
-        float2 weights[3] = { left, middle, right };
-        float4 sum = 0;
-        for (int y = 0; y < 3; y++) {
-            for (int x = 0; x < 3; x++) {
-                // 四隅は、重みがほとんどないため省きます。
-                if (x != 1 && y != 1) { continue; }
-                float3 sample = picture.sample(linear, float2(offsets[x].x, offsets[y].y) / size).rgb;
-                sum += float4(sample, 1) * weights[x].x * weights[y].y;
-            }
-        }
-        return float4(sum.rgb / sum.a, 1);
+    private func draw(
+        _ panel: PanelPicture, _ eye: Int, on screen: GlassesViewpoint, for pose: HeadPose,
+        with encoder: any MTLRenderCommandEncoder
+    ) {
+        let view = screen.transform(for: panel.placement.isFixedToHead ? .front : pose).inverse
+        let area = panel.area(for: eye)
+        let projection = screen.projection(from: Self.depths.near, to: Self.depths.far)
+        var shape = PanelShape(transform: projection * view * panel.transform, origin: area.origin, size: area.size)
+        encoder.setRenderPipelineState(panelPipeline)
+        encoder.setVertexBytes(&shape, length: MemoryLayout.size(ofValue: shape), index: 0)
+        encoder.setFragmentBytes(&shape, length: MemoryLayout.size(ofValue: shape), index: 0)
+        encoder.setFragmentTexture(panel.content.texture, index: 0)
+        encoder.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
     }
-    """
+
+    /// GPUに渡す、板の形です。``SpaceShaders`` の `PanelShape` と同じ並びです。
+    private struct PanelShape {
+        /// 板の中の位置を、画面の中の位置に直す行列です。
+        var transform: simd_float4x4
+        /// 画像の中の、映す範囲です。
+        var origin: SIMD2<Float>
+        var size: SIMD2<Float>
+    }
 }
 
 extension GlassesViewpoint {

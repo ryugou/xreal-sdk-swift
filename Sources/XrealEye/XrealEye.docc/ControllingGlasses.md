@@ -72,7 +72,7 @@ final class Glasses {
     }
 }
 
-struct GlassesPanel: View {
+struct GlassesSettingsView: View {
     let glasses: Glasses
     @State private var brightness = 5
 

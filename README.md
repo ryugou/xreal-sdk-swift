@@ -24,6 +24,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 - 頭の正面にあるものを、見続けて選べます。
 - iPhoneの画面とは別の表示を、メガネの画面に出せます。
 - 左右の目に別の画像を出し、3Dの物体を立体で見せられます。描いた後に頭が動いた分は、画面に出す直前に補正します。
+- 動画、カメラの映像、SwiftUIの表示を映した板を、空間か頭に固定してメガネに出せます。
 - メガネの版を読み取り、明るさなどを変え、ボタンや温度の知らせを受け取ります。
 - 途切れたことや、iPhoneの電池と温度の問題を画面に出す、SwiftUIの部品があります。
 
@@ -51,6 +52,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 | [正面にあるものを選ぶ](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/selectingbygaze/) | 見続けて選ぶ手順と、時間の調整 |
 | [メガネの画面に表示する](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/showingonglasses/) | 別の表示を出す方法、表示が閉じる条件、シミュレータでの試し方 |
 | [3Dの物体を立体で見せる](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/drawinginspace/) | 左右の目の画像の描き方、画面の3Dへの切り替え |
+| [動画や文字を空間に置く](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/showingpanels/) | 動画、カメラの映像、SwiftUIの表示、Webページを映す板の作り方と置き方 |
 | [メガネを操作する](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/controllingglasses/) | 情報の読み取り、明るさなどの変更、2Dと3Dの切り替え、ボタンなどの知らせ |
 | [問題を利用者に知らせる](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/showingnotices/) | 途切れ、電池、温度の知らせの表示と、表示する条件 |
 | [状態・停止と制約](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/statesandlimits/) | 状態の変化、再接続、停止の結果、制約、確認の状況 |

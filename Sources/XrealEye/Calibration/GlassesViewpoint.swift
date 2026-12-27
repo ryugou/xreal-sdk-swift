@@ -44,9 +44,7 @@ public struct GlassesViewpoint: Equatable, Sendable {
     ///
     /// - Parameter pose: 頭の姿勢です。省くと、正面を向いているものとします。
     public func transform(for pose: HeadPose = .front) -> simd_float4x4 {
-        var transform = simd_float4x4(facing(pose))
-        transform.columns.3 = SIMD4(pose.orientation.act(position), 1)
-        return transform
+        simd_float4x4(orientation: facing(pose), position: pose.orientation.act(position))
     }
 
     /// 3Dの描画に使う投影行列です。奥行きは、`near` の距離が0、`far` の距離が1になります。距離が0より大きい数でないときと、2つが同じときは `nil` を返します。
@@ -77,4 +75,12 @@ public struct GlassesViewpoint: Equatable, Sendable {
 
     /// 正面を基準にした、視点の向きです。
     func facing(_ pose: HeadPose) -> simd_quatf { pose.orientation * orientation }
+}
+
+extension simd_float4x4 {
+    /// この向きに回してから、この場所へ動かす行列です。
+    init(orientation: simd_quatf, position: SIMD3<Float>) {
+        self.init(orientation)
+        columns.3 = SIMD4(position, 1)
+    }
 }

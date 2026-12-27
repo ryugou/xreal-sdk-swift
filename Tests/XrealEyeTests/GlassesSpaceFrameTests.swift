@@ -23,16 +23,27 @@ struct GlassesSpaceFrameTests {
         ([-0.15, 0.1, -1], 0.03, .red), ([0.3, -0.2, -2], 0.05, .blue),
     ]
 
-    private static func check(_ draw: @escaping @MainActor (GlassesSpaceFrame) async throws -> Void) async throws {
+    /// - Parameter isTransparent: 背景を透明にして描くときは `true` です。奥に置いた板が、物体のないところに見えることも確かめます。
+    private static func check(
+        isTransparent: Bool, _ draw: @escaping @MainActor (GlassesSpaceFrame) async throws -> Void
+    ) async throws {
         let script = PoseScript(poses[0])
+        let green = PixelColor(red: 20, green: 180, blue: 20)
+        let back = try GlassesPanel(
+            position: [0, 0, -1], width: 4, picture: try TestPicture.painted(width: 16, height: 9) { _, _ in green })
+        (back.isFixedToHead, back.isBehindObjects) = (true, true)
         let bench = try SpaceBench(
-            width: 1280, height: 360, displayMode: .stereo, calibration: calibration, pose: script
+            width: 1280, height: 360, displayMode: .stereo, calibration: calibration, pose: script,
+            panels: isTransparent ? [back] : []
         ) { frame in
             do { try await draw(frame) } catch { Issue.record(error) }
         }
         for pose in poses {
             script.follow(pose)
-            #expect(await bench.refresh())
+            await bench.refresh()
+            for x in [4, 636, 644, 1276] {
+                #expect(bench.screen.color(x: x, y: 4) == (isTransparent ? green : .black))
+            }
             for (eye, viewpoint) in [calibration.leftEye, calibration.rightEye].enumerated() {
                 for ball in balls {
                     let expected = try #require(viewpoint.point(of: ball.place, for: pose))
@@ -45,13 +56,15 @@ struct GlassesSpaceFrameTests {
         }
     }
 
-    @Test func SceneKitで描くと左右の画面のそれぞれの位置に写る() async throws {
-        try await Self.check(try SceneDrawer().draw)
+    @Test(arguments: [false, true])
+    func SceneKitで描くと左右の画面のそれぞれの位置に写る(isTransparent: Bool) async throws {
+        try await Self.check(isTransparent: isTransparent, try SceneDrawer(isTransparent: isTransparent).draw)
     }
 
     @available(iOS 18, macOS 15, *)
-    @Test func RealityKitで描くと左右の画面のそれぞれの位置に写る() async throws {
-        try await Self.check(try RealityDrawer().draw)
+    @Test(arguments: [false, true])
+    func RealityKitで描くと左右の画面のそれぞれの位置に写る(isTransparent: Bool) async throws {
+        try await Self.check(isTransparent: isTransparent, try RealityDrawer(isTransparent: isTransparent).draw)
     }
 }
 
@@ -61,8 +74,10 @@ private final class SceneDrawer {
     private let eye = SCNNode()
     private let renderer: SCNRenderer
     private let queue: any MTLCommandQueue
+    private let clearColor: MTLClearColor
 
-    init() throws {
+    init(isTransparent: Bool) throws {
+        clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: isTransparent ? 0 : 1)
         let device = try SpaceCompositor.shared.get().device
         queue = try #require(device.makeCommandQueue())
         renderer = SCNRenderer(device: device, options: nil)
@@ -74,7 +89,7 @@ private final class SceneDrawer {
         }
         eye.camera = SCNCamera()
         scene.rootNode.addChildNode(eye)
-        scene.background.contents = CGColor(gray: 0, alpha: 1)
+        scene.background.contents = CGColor(gray: 0, alpha: isTransparent ? 0 : 1)
         renderer.scene = scene
         renderer.pointOfView = eye
     }
@@ -89,6 +104,7 @@ private final class SceneDrawer {
             let pass = MTLRenderPassDescriptor()
             pass.colorAttachments[0].texture = target.texture
             pass.colorAttachments[0].loadAction = .clear
+            pass.colorAttachments[0].clearColor = clearColor
             pass.colorAttachments[0].storeAction = .store
             renderer.render(
                 atTime: frame.displayTime,
@@ -109,7 +125,7 @@ private final class RealityDrawer {
     private let eye = Entity()
     private let renderer: RealityRenderer
 
-    init() throws {
+    init(isTransparent: Bool) throws {
         renderer = try RealityRenderer()
         for ball in GlassesSpaceFrameTests.balls {
             let entity = try ModelEntity(ball: ball.radius, color: ball.color)
@@ -118,7 +134,7 @@ private final class RealityDrawer {
         }
         renderer.entities.append(eye)
         renderer.activeCamera = eye
-        renderer.cameraSettings.colorBackground = .color(CGColor(gray: 0, alpha: 1))
+        renderer.cameraSettings.colorBackground = .color(CGColor(gray: 0, alpha: isTransparent ? 0 : 1))
     }
 
     func draw(_ frame: GlassesSpaceFrame) async throws {
