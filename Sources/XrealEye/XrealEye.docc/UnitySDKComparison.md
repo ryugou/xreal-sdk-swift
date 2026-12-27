@@ -60,7 +60,7 @@
 | [表示の安定化](https://docs.xreal.com/Rendering/Warping) | 頭の動きに合わせて、表示の直前に映像を補正します。 | 使えません。 |
 | [合成レイヤー](https://docs.xreal.com/Overlay/Overlay) | 動画やWebページなどを、通常の3D描画とは別に合成します。 | 使えません。 |
 | [描画の計測](https://docs.xreal.com/Rendering/Render%20Metrics) | フレームレート、表示までの遅れ、間に合わなかったコマの数を記録します。 | 使えません。 |
-| [2画面の表示](https://docs.xreal.com/Tools/Dual%20Screen%20Display) | メガネとスマートフォンに別々のアプリを表示します。 | 使えません。 |
+| [2画面の表示](https://docs.xreal.com/Tools/Dual%20Screen%20Display) | アプリを背面に移しても、メガネに表示を続けます。スマートフォンでは、ほかのアプリを使えます。 | 一部を使えます。アプリが前面にある間、iPhoneの画面とは別の表示をメガネに出します（<doc:ShowingOnGlasses>）。背面に移ると、iOSがメガネへの表示を止めます。 |
 
 ### メガネの操作と開発の支援
 
