@@ -172,10 +172,12 @@ struct EyeProtocolTests {
     @Test func ポート0には接続しない() {
         #expect(throws: EyeEndpointError.invalidPort) { try EyeEndpoint(host: "169.254.2.1", videoPort: 0, controlPort: 52999) }
         #expect(throws: EyeEndpointError.invalidPort) { try EyeEndpoint(host: "127.0.0.1", videoPort: 52995, controlPort: 0) }
+        #expect(throws: EyeEndpointError.invalidPort) { try EyeEndpoint(host: "127.0.0.1", motionPort: 0) }
     }
 
     @Test func 既定の接続先はメガネの固定アドレスの映像と制御のポート() throws {
-        #expect(EyeEndpoint.glasses == (try EyeEndpoint(host: "169.254.2.1", videoPort: 52995, controlPort: 52999)))
+        #expect(EyeEndpoint.glasses
+            == (try EyeEndpoint(host: "169.254.2.1", videoPort: 52995, controlPort: 52999, motionPort: 52998)))
     }
 
     @Test func メガネとの接続はWiFiとモバイル通信を使わない() {

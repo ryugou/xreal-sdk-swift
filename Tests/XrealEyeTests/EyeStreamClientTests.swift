@@ -235,7 +235,7 @@ struct EyeStreamClientTests {
     }
 
     @Test func 停止を確かめられなかった後にもう一度止めるとメガネに停止を求め直す() async throws {
-        let harness = try await EyeHarness(timing: Self.shortReply) { $0.stopReply = .ignore }
+        let harness = try await EyeHarness(timing: EyeHarness.timing { $0.replyTimeout = 3 }) { $0.stopReply = .ignore }
         harness.client.start()
         #expect(await harness.waitForLive())
         #expect(await harness.client.stopAndConfirm() == .receiveStoppedOnly(.replyTimedOut))

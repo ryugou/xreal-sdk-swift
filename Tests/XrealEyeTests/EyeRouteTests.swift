@@ -24,6 +24,17 @@ struct EyeRouteTests {
         #expect(EyeLink.order(afterFailures: 2) == [.ncm, .ecm])
     }
 
+    @Test(arguments: [
+        (.interfaceLookupFailed(errno: 5), .interfaceLookupFailed(errno: 5)), (.glassesNotFound, .glassesNotFound),
+        (.connectionFailed(.ecm, .timedOut), .connectionFailed(.control, .ecm, .timedOut)),
+        (.disconnected(.posix(.ENETDOWN)), .disconnected(.control, .posix(.ENETDOWN))),
+        (.noData, .disconnected(.control, nil)),
+        (.messageTooLong(kind: 1, length: 3, limit: 2), .messageTooLong(.control, kind: 1, length: 3, limit: 2)),
+    ] as [(GlassesInterruption, EyeInterruption)])
+    func 接続が途切れた理由にどちらの接続かを添える(reason: GlassesInterruption, expected: EyeInterruption) {
+        #expect(EyeInterruption(reason, channel: .control) == expected)
+    }
+
     @Test func 許可の拒否と接続の拒否と経路の問題を区別する() {
         #expect(EyeConnectionFailure(.posix(.ENETDOWN), localNetworkDenied: true) == .localNetworkDenied)
         #expect(EyeConnectionFailure(.posix(.ECONNREFUSED), localNetworkDenied: false) == .system(.posix(.ECONNREFUSED)))

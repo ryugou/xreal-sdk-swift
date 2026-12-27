@@ -9,16 +9,14 @@ final class EyeStopRequest {
     let connection: NWConnection
     private(set) var request: EyeControlRequest?
     private(set) var deadline: ContinuousClock.Instant
-    private var framer: EyeMessageFramer
     private var completions: [EyeStreamClient.StopCompletion]
 
     init(client: EyeStreamClient, connection: NWConnection, request: EyeControlRequest?, deadline: ContinuousClock.Instant,
-         framer: EyeMessageFramer, completions: [EyeStreamClient.StopCompletion]) {
+         completions: [EyeStreamClient.StopCompletion]) {
         self.client = client
         self.connection = connection
         self.request = request
         self.deadline = deadline
-        self.framer = framer
         self.completions = completions
     }
 
@@ -32,18 +30,13 @@ final class EyeStopRequest {
         self.deadline = deadline
     }
 
-    /// 届いたバイト列を読み、結果が決まれば返します。取引番号の合わないもの（自発の通知など）は読み飛ばします。
-    func received(_ data: Data?, ended: Bool) -> EyeStopResult? {
-        let messages: [EyeMessage]
-        do {
-            messages = try framer.append(data ?? Data())
-        } catch {
-            return .receiveStoppedOnly(.replyUnreadable)
+    /// 届いたメッセージを読み、結果が決まれば返します。取引番号の合わないもの（自発の通知など）は読み飛ばします。
+    func received(_ event: EyeMessageReader.Event) -> EyeStopResult? {
+        switch event {
+        case .messages(let messages): messages.lazy.compactMap(result).first
+        case .ended(.messageTooLong): .receiveStoppedOnly(.replyUnreadable)
+        case .ended: lostResult
         }
-        for message in messages {
-            if let result = result(for: message) { return result }
-        }
-        return ended ? lostResult : nil
     }
 
     private func result(for message: EyeMessage) -> EyeStopResult? {

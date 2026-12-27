@@ -61,19 +61,17 @@ final class MockGlasses: @unchecked Sendable {
     private static let unsolicitedKind: UInt16 = 0x278A
     /// 上限を超える長さです。
     static let corruptLength: UInt32 = 0xFFFF_FFF0
+    /// 1回に読む量（バイト）です。
+    private static let readChunk = 4096
 
     private let clip: HEVCTestClip
     private let queue = DispatchQueue(label: "mock.glasses")
     private let frameMessages: [Data]
+    private lazy var video = LoopbackListener(queue: queue) { [weak self] in self?.acceptVideo($0) }
+    private lazy var control = LoopbackListener(queue: queue) { [weak self] in self?.acceptControl($0) }
 
     // 以下は `queue` の中だけで使います。
     private var behavior = Behavior()
-    private var videoListener: NWListener?
-    private var controlListener: NWListener?
-    private var videoPort: UInt16 = 0
-    private var controlPort: UInt16 = 0
-    private var readyListeners = 0
-    private var readyWaiter: CheckedContinuation<Void, Error>?
     private var currentVideo: NWConnection?
     private var connections: [NWConnection] = []
     private var controlConnections: [NWConnection] = []
@@ -95,8 +93,6 @@ final class MockGlasses: @unchecked Sendable {
 
     deinit {
         timer?.cancel()
-        videoListener?.cancel()
-        controlListener?.cancel()
         connections.forEach { $0.cancel() }
     }
 
@@ -104,14 +100,14 @@ final class MockGlasses: @unchecked Sendable {
 
     /// 待ち受けを始めます。`suspend()` の後に呼ぶと、同じポートで待ち受け直します。
     func start() async throws {
-        try await withCheckedThrowingContinuation { (continuation: CheckedContinuation<Void, Error>) in
-            queue.async { self.openListeners(continuation) }
-        }
+        // 受信側は映像、制御の順に接続します。映像だけが先につながらないよう、制御から待ち受けます。
+        try await control.open()
+        try await video.open()
     }
 
     /// 接続先です。待ち受けを始めた後に使います。
     func endpoint() throws -> EyeEndpoint {
-        let ports = queue.sync { (videoPort, controlPort) }
+        let ports = queue.sync { (video.port, control.port) }
         return try EyeEndpoint(host: EyeProtocol.loopbackHost, videoPort: ports.0, controlPort: ports.1)
     }
 
@@ -122,10 +118,8 @@ final class MockGlasses: @unchecked Sendable {
     /// ケーブルを抜いたときのように、待ち受けとすべての接続を閉じます。`start()` で同じポートに戻ります。
     func suspend() {
         queue.sync {
-            videoListener?.cancel()
-            controlListener?.cancel()
-            videoListener = nil
-            controlListener = nil
+            video.close()
+            control.close()
             dropConnections()
         }
     }
@@ -149,62 +143,6 @@ final class MockGlasses: @unchecked Sendable {
     var controlConnectionCount: Int { queue.sync { controlAccepted } }
     var isStreaming: Bool { queue.sync { streaming } }
 
-    // MARK: - 待ち受け
-
-    private func openListeners(_ continuation: CheckedContinuation<Void, Error>) {
-        do {
-            let video = try makeListener(port: videoPort)
-            let control = try makeListener(port: controlPort)
-            videoListener = video
-            controlListener = control
-            readyListeners = 0
-            readyWaiter = continuation
-            listen(video, isVideo: true)
-            listen(control, isVideo: false)
-        } catch {
-            continuation.resume(throwing: error)
-        }
-    }
-
-    /// この機器自身のアドレスにだけ結び付けます。ほかのネットワークからは届きません。
-    private func makeListener(port: UInt16) throws -> NWListener {
-        let parameters = NWParameters.tcp
-        parameters.requiredLocalEndpoint = .hostPort(host: .ipv4(.loopback), port: NWEndpoint.Port(rawValue: port) ?? .any)
-        parameters.allowLocalEndpointReuse = true
-        return try NWListener(using: parameters)
-    }
-
-    private func listen(_ listener: NWListener, isVideo: Bool) {
-        listener.newConnectionHandler = { [weak self] connection in
-            guard let self else { return connection.cancel() }
-            if isVideo { self.acceptVideo(connection) } else { self.acceptControl(connection) }
-        }
-        listener.stateUpdateHandler = { [weak self, weak listener] state in
-            guard let self, let listener else { return }
-            self.listenerStateChanged(state, listener, isVideo: isVideo)
-        }
-        listener.start(queue: queue)
-    }
-
-    private func listenerStateChanged(_ state: NWListener.State, _ listener: NWListener, isVideo: Bool) {
-        guard listener === (isVideo ? videoListener : controlListener) else { return }
-        switch state {
-        case .ready:
-            let port = listener.port?.rawValue ?? 0
-            if isVideo { videoPort = port } else { controlPort = port }
-            readyListeners += 1
-            if readyListeners == 2 {
-                readyWaiter?.resume()
-                readyWaiter = nil
-            }
-        case .failed(let error):
-            readyWaiter?.resume(throwing: error)
-            readyWaiter = nil
-        default:
-            break
-        }
-    }
-
     private func dropConnections() {
         stopStreaming()
         connections.forEach { $0.cancel() }
@@ -220,20 +158,12 @@ final class MockGlasses: @unchecked Sendable {
         connections.append(connection)
         currentVideo = connection
         connection.start(queue: queue)
-        readVideo(connection)
-    }
-
-    /// 相手が閉じたことに気づくためだけに読みます。
-    private func readVideo(_ connection: NWConnection) {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { [weak self] _, _, isComplete, error in
-            guard let self else { return }
-            if isComplete || error != nil {
-                if self.currentVideo === connection { self.currentVideo = nil }
-                connection.cancel()
-                return
-            }
-            self.readVideo(connection)
-        }
+        // 相手が閉じたことに気づくためだけに読みます。
+        EyeMessageReader(connection, framer: .control(), chunk: Self.readChunk) { [weak self, weak connection] event in
+            guard let self, let connection, case .ended = event else { return }
+            connection.cancel()
+            if currentVideo === connection { currentVideo = nil }
+        }.start()
     }
 
     // MARK: - 制御の接続
@@ -243,25 +173,15 @@ final class MockGlasses: @unchecked Sendable {
         connections.append(connection)
         controlConnections.append(connection)
         connection.start(queue: queue)
-        readControl(connection, framer: EyeMessageFramer(maxPayload: 1024))
-    }
-
-    private func readControl(_ connection: NWConnection, framer: EyeMessageFramer) {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: 4096) { [weak self] data, _, isComplete, error in
-            guard let self else { return }
-            var framer = framer
-            do {
-                for message in try framer.append(data ?? Data()) { self.handle(message, on: connection) }
-            } catch {
+        EyeMessageReader(connection, framer: .control(), chunk: Self.readChunk) { [weak self, weak connection] event in
+            guard let self, let connection else { return }
+            switch event {
+            case .messages(let messages):
+                for message in messages { handle(message, on: connection) }
+            case .ended:
                 connection.cancel()
-                return
             }
-            if isComplete || error != nil {
-                connection.cancel()
-                return
-            }
-            self.readControl(connection, framer: framer)
-        }
+        }.start()
     }
 
     private func handle(_ message: EyeMessage, on connection: NWConnection) {

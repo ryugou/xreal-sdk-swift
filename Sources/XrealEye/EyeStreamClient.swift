@@ -7,7 +7,7 @@ import Network
 public final class EyeStreamClient: @unchecked Sendable {
     typealias StopCompletion = @Sendable (EyeStopResult) -> Void
 
-    /// 1回に読む量です。映像は毎秒数MB届きます。
+    /// 1回に読む量（バイト）です。映像は毎秒数MB届きます。
     private static let videoReadChunk = 256 * 1024
     private static let controlReadChunk = 16 * 1024
 
@@ -30,8 +30,6 @@ public final class EyeStreamClient: @unchecked Sendable {
     private var video: NWConnection?
     private var control: NWConnection?
     private var controlReady = false
-    private var videoFramer = EyeMessageFramer.video()
-    private var controlFramer = EyeMessageFramer.control()
     private var parser = HEVCStreamParser()
     private var generation = 0
     private var transactions = EyeTransactionCounter(seed: UInt32.random(in: 1...0x7FFF_FFFF))
@@ -120,8 +118,6 @@ public final class EyeStreamClient: @unchecked Sendable {
     private func beginSession() {
         generation = decodeLoop.reset()
         parser = HEVCStreamParser()
-        videoFramer = .video()
-        controlFramer = .control()
         lastFrameAt = nil
         lastIssue = nil
         let selected: EyeRoute
@@ -129,7 +125,7 @@ public final class EyeStreamClient: @unchecked Sendable {
             selected = try EyeRoute(endpoint: endpoint, afterFailures: failures)
         } catch {
             route = nil
-            fail(error)
+            fail(EyeInterruption(error, channel: .video))
             return
         }
         route = selected
@@ -166,7 +162,7 @@ public final class EyeStreamClient: @unchecked Sendable {
             receiveVideo(on: connection)
             connectControl(route)
         case .failed:
-            fail(route.failure(of: connection, channel: .video))
+            fail(EyeInterruption(route.failure(of: connection), channel: .video))
         case .cancelled:
             fail(.disconnected(.video, nil))
         default:
@@ -186,7 +182,7 @@ public final class EyeStreamClient: @unchecked Sendable {
             receiveControl(on: connection)
             if deviceMayBeStreaming || needsInitialReset { sendReset() } else { sendStart() }
         case .failed:
-            controlLost(route.failure(of: connection, channel: .control))
+            controlLost(EyeInterruption(route.failure(of: connection), channel: .control))
         case .cancelled:
             controlLost(.disconnected(.control, nil))
         default:
@@ -236,32 +232,26 @@ public final class EyeStreamClient: @unchecked Sendable {
     }
 
     private func receiveControl(on connection: NWConnection) {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: Self.controlReadChunk) {
-            [weak self] data, _, isComplete, error in
-            guard let self else { return }
-            let ended = isComplete || error != nil
-            if connection === self.control {
-                self.sessionControlReceived(data, ended: ended, error: error, connection: connection)
-            } else if connection === self.pendingStop?.connection {
-                self.stopControlReceived(data, ended: ended, connection: connection)
+        EyeMessageReader(connection, framer: .control(), chunk: Self.controlReadChunk) { [weak self, weak connection] event in
+            guard let self, let connection else { return }
+            if connection === control {
+                sessionControlReceived(event, connection)
+            } else if connection === pendingStop?.connection {
+                stopControlReceived(event, connection)
             }
-        }
+        }.start()
     }
 
-    private func sessionControlReceived(_ data: Data?, ended: Bool, error: NWError?, connection: NWConnection) {
-        defer {
-            if !ended, connection === control || connection === pendingStop?.connection { receiveControl(on: connection) }
-        }
-        do {
-            for message in try controlFramer.append(data ?? Data()) {
+    private func sessionControlReceived(_ event: EyeMessageReader.Event, _ connection: NWConnection) {
+        switch event {
+        case .messages(let messages):
+            for message in messages {
                 handleControl(message)
                 guard connection === control else { return }
             }
-        } catch {
-            controlLost(.messageTooLong(.control, kind: error.kind, length: error.length, limit: error.limit))
-            return
+        case .ended(let reason):
+            controlLost(EyeInterruption(reason, channel: .control))
         }
-        if ended { controlLost(.disconnected(.control, error)) }
     }
 
     /// 要求への応答だけを読みます。取引番号の合わないもの（自発の通知や古い要求の応答）は読み飛ばします。
@@ -297,30 +287,16 @@ public final class EyeStreamClient: @unchecked Sendable {
     // MARK: - 映像
 
     private func receiveVideo(on connection: NWConnection) {
-        connection.receive(minimumIncompleteLength: 1, maximumLength: Self.videoReadChunk) {
-            [weak self] data, _, isComplete, error in
-            guard let self, connection === self.video else { return }
-            self.videoReceived(data, isComplete: isComplete, error: error, connection: connection)
-        }
-    }
-
-    private func videoReceived(_ data: Data?, isComplete: Bool, error: NWError?, connection: NWConnection) {
-        if let data, !data.isEmpty {
-            let messages: [EyeMessage]
-            do {
-                messages = try videoFramer.append(data)
-            } catch {
-                fail(.messageTooLong(.video, kind: error.kind, length: error.length, limit: error.limit))
-                return
+        EyeMessageReader(connection, framer: .video(), chunk: Self.videoReadChunk) { [weak self, weak connection] event in
+            guard let self, let connection, connection === video else { return }
+            switch event {
+            case .messages(let messages):
+                let receivedAt = Date()
+                for message in messages { handleVideo(message, receivedAt: receivedAt) }
+            case .ended(let reason):
+                fail(EyeInterruption(reason, channel: .video))
             }
-            let receivedAt = Date()
-            for message in messages { handleVideo(message, receivedAt: receivedAt) }
-        }
-        if isComplete || error != nil {
-            fail(.disconnected(.video, error))
-        } else {
-            receiveVideo(on: connection)
-        }
+        }.start()
     }
 
     /// 映像メッセージを復号に回します。開始を送る前（停止し直している間を含む）に届いたものは、パラメータの組だけ覚えて捨てます。
@@ -373,9 +349,9 @@ public final class EyeStreamClient: @unchecked Sendable {
         guard wanted else { return }
         switch stage {
         case .connectingVideo(let deadline):
-            if now >= deadline, let video, let route { fail(route.failure(of: video, channel: .video)) }
+            if now >= deadline, let video, let route { fail(EyeInterruption(route.failure(of: video), channel: .video)) }
         case .connectingControl(let deadline):
-            if now >= deadline, let control, let route { fail(route.failure(of: control, channel: .control)) }
+            if now >= deadline, let control, let route { fail(EyeInterruption(route.failure(of: control), channel: .control)) }
         case .resetting(_, let deadline):
             // 停止の応答が届かなくても映像は始められるため、待ち切ったら開始へ進みます。
             if now >= deadline { sendStart() }
@@ -441,13 +417,13 @@ public final class EyeStreamClient: @unchecked Sendable {
             let request = EyeControlRequest(command: .stopStream, transaction: transactions.next())
             pendingStop = EyeStopRequest(
                 client: self, connection: readyControl, request: request, deadline: deadline(timing.replyTimeout),
-                framer: controlFramer, completions: completions)
+                completions: completions)
             send(request, on: readyControl)
         } else if connectForStop, let route {
             let connection = route.connection(port: endpoint.controlPort)
             pendingStop = EyeStopRequest(
                 client: self, connection: connection, request: nil, deadline: deadline(timing.connectTimeout),
-                framer: .control(), completions: completions)
+                completions: completions)
             startControl(connection)
         } else {
             completions.forEach { $0(.receiveStoppedOnly(.glassesNotFound)) }
@@ -469,13 +445,9 @@ public final class EyeStreamClient: @unchecked Sendable {
         }
     }
 
-    private func stopControlReceived(_ data: Data?, ended: Bool, connection: NWConnection) {
-        guard let stop = pendingStop else { return }
-        if let result = stop.received(data, ended: ended) {
-            finishStop(connection, result)
-        } else {
-            receiveControl(on: connection)
-        }
+    private func stopControlReceived(_ event: EyeMessageReader.Event, _ connection: NWConnection) {
+        guard let result = pendingStop?.received(event) else { return }
+        finishStop(connection, result)
     }
 
     private func finishStop(_ connection: NWConnection, _ result: EyeStopResult) {

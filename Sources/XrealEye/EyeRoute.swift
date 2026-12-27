@@ -27,18 +27,34 @@ extension EyeLink {
     }
 }
 
+extension EyeInterruption {
+    /// 映像か制御の接続が途切れた理由です。
+    init(_ reason: GlassesInterruption, channel: EyeChannel) {
+        self = switch reason {
+        case .interfaceLookupFailed(let errno): .interfaceLookupFailed(errno: errno)
+        case .glassesNotFound: .glassesNotFound
+        case .connectionFailed(let link, let cause): .connectionFailed(channel, link, cause)
+        case .disconnected(let error): .disconnected(channel, error)
+        // 頭の動きの接続だけで起きます。
+        case .noData: .disconnected(channel, nil)
+        case .messageTooLong(let kind, let length, let limit):
+            .messageTooLong(channel, kind: kind, length: length, limit: limit)
+        }
+    }
+}
+
 extension EyeConnectionFailure {
     init(_ error: NWError, localNetworkDenied: Bool) {
         self = localNetworkDenied ? .localNetworkDenied : .system(error)
     }
 }
 
-/// 1Sへ届く有線経路です。映像と制御の接続を同じインターフェイスに限定します。
+/// 1Sへ届く有線経路です。接続を、見つけたインターフェイスに限定します。
 struct EyeRoute {
     private let host: NWEndpoint.Host
     private let link: EyeLink
 
-    init(endpoint: EyeEndpoint, afterFailures failures: Int) throws(EyeInterruption) {
+    init(endpoint: EyeEndpoint, afterFailures failures: Int) throws(GlassesInterruption) {
         if endpoint.host == EyeProtocol.loopbackHost {
             // 試験用の模擬メガネは、NCMでつながる1Sの代わりとして扱います。
             host = NWEndpoint.Host(endpoint.host)
@@ -57,7 +73,7 @@ struct EyeRoute {
         throw .glassesNotFound
     }
 
-    private static func wiredInterfaces() throws(EyeInterruption) -> [EyeLink: NWInterface] {
+    private static func wiredInterfaces() throws(GlassesInterruption) -> [EyeLink: NWInterface] {
         var list: UnsafeMutablePointer<ifaddrs>?
         guard getifaddrs(&list) == 0 else { throw .interfaceLookupFailed(errno: errno) }
         defer { freeifaddrs(list) }
@@ -84,15 +100,20 @@ struct EyeRoute {
         return NWConnection(host: host, port: NWEndpoint.Port(integerLiteral: port), using: parameters)
     }
 
-    /// 接続できなかったとき、接続の状態から途切れの理由を作ります。
-    func failure(of connection: NWConnection, channel: EyeChannel) -> EyeInterruption {
+    /// 接続できなかったときの、途切れの理由です。
+    func failure(of connection: NWConnection) -> GlassesInterruption {
+        .connectionFailed(link, Self.cause(of: connection))
+    }
+
+    /// 接続できなかった原因を、接続の状態から調べます。
+    private static func cause(of connection: NWConnection) -> EyeConnectionFailure {
         switch connection.state {
         case .waiting(let error), .failed(let error):
             let path = connection.currentPath
             let denied = path?.status == .unsatisfied && path?.unsatisfiedReason == .localNetworkDenied
-            return .connectionFailed(channel, link, EyeConnectionFailure(error, localNetworkDenied: denied))
+            return EyeConnectionFailure(error, localNetworkDenied: denied)
         default:
-            return .connectionFailed(channel, link, .timedOut)
+            return .timedOut
         }
     }
 }

@@ -1,7 +1,7 @@
 import Foundation
 import Network
 
-/// XREAL Eyeのカラー映像を、USB Ethernet上のローカルTCPで受け取るための決まりです。
+/// 1Sから、XREAL Eyeのカラー映像と頭の動きを、USB Ethernet上のローカルTCPで受け取るための決まりです。
 /// 公開資料にある実機での観測に合わせ、独自に実装しています。根拠と未確認の点は XrealEye.docc/Protocol.md に記載しています。
 enum EyeProtocol {
     /// 1S側の固定アドレスです。この機器は、それぞれと同じ範囲のアドレスを受け取ります。
@@ -10,9 +10,12 @@ enum EyeProtocol {
     /// この機器自身です。試験用の模擬メガネだけが使います。
     static let loopbackHost = "127.0.0.1"
     static let videoPort: UInt16 = 52995
+    static let motionPort: UInt16 = 52998
     static let controlPort: UInt16 = 52999
     /// 映像メッセージの種類です。
     static let videoKind: UInt16 = 0x2785
+    /// 頭の動きのメッセージの種類です。1Sでの観測は0x2836だけですが、公開資料は0x2736も同じ形として扱っています。
+    static let motionKinds: Set<UInt16> = [0x2836, 0x2736]
     /// メッセージの見出し（種類2バイトと長さ4バイト）の長さです。どちらもビッグエンディアンです。
     static let headerLength = 6
     /// 制御メッセージの本体の先頭にある取引番号の長さです。
@@ -26,6 +29,8 @@ enum EyeProtocol {
     /// 制御1メッセージの上限です。開始と停止の応答は数バイトですが、自発の通知（0x278Aなど）の大きさの上限は確かめられていません。
     /// 通知のために映像を受け取れなくならないよう余裕を持たせ、それでも際限なく待たない値にします。
     static let maxControlPayload = 1024 * 1024
+    /// 頭の動き1メッセージの上限です。観測された長さは128バイトです。形が変わっても読み飛ばせるよう、余裕を持たせます。
+    static let maxMotionPayload = 64 * 1024
 }
 
 /// 接続先に指定できない値です。
@@ -39,21 +44,25 @@ struct EyeEndpoint: Equatable, Sendable {
     let host: String
     let videoPort: UInt16
     let controlPort: UInt16
+    let motionPort: UInt16
 
     static let glasses = EyeEndpoint(
-        checkedHost: EyeProtocol.ncmHost, videoPort: EyeProtocol.videoPort, controlPort: EyeProtocol.controlPort)
+        checkedHost: EyeProtocol.ncmHost, videoPort: EyeProtocol.videoPort, controlPort: EyeProtocol.controlPort,
+        motionPort: EyeProtocol.motionPort)
 
     /// 関係のない機器やネットワークを探らないよう、1Sとこの機器自身以外の相手を拒みます。
-    init(host: String, videoPort: UInt16, controlPort: UInt16) throws(EyeEndpointError) {
+    init(host: String, videoPort: UInt16 = EyeProtocol.videoPort, controlPort: UInt16 = EyeProtocol.controlPort,
+         motionPort: UInt16 = EyeProtocol.motionPort) throws(EyeEndpointError) {
         guard Self.permittedHosts.contains(host) else { throw .hostNotPermitted(host) }
-        guard videoPort != 0, controlPort != 0 else { throw .invalidPort }
-        self.init(checkedHost: host, videoPort: videoPort, controlPort: controlPort)
+        guard videoPort != 0, controlPort != 0, motionPort != 0 else { throw .invalidPort }
+        self.init(checkedHost: host, videoPort: videoPort, controlPort: controlPort, motionPort: motionPort)
     }
 
-    private init(checkedHost: String, videoPort: UInt16, controlPort: UInt16) {
+    private init(checkedHost: String, videoPort: UInt16, controlPort: UInt16, motionPort: UInt16) {
         self.host = checkedHost
         self.videoPort = videoPort
         self.controlPort = controlPort
+        self.motionPort = motionPort
     }
 
     private static let permittedHosts: Set<String> = [EyeProtocol.ncmHost, EyeProtocol.loopbackHost]
@@ -141,6 +150,7 @@ struct EyeMessageFramer: Sendable {
 
     static func video() -> EyeMessageFramer { EyeMessageFramer(maxPayload: EyeProtocol.maxVideoPayload) }
     static func control() -> EyeMessageFramer { EyeMessageFramer(maxPayload: EyeProtocol.maxControlPayload) }
+    static func motion() -> EyeMessageFramer { EyeMessageFramer(maxPayload: EyeProtocol.maxMotionPayload) }
 
     /// まだ区切れていないバイト数です。
     var pendingByteCount: Int { buffer.count }
