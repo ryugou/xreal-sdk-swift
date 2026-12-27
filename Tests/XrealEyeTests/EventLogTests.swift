@@ -3,23 +3,33 @@ import Network
 import Testing
 @testable import XrealEye
 
-/// できなかったことを決まった形で出すことを、システムのログを読み直して確かめます。
+/// 出来事を決まった形で出すことを、システムのログを読み直して確かめます。
 struct EventLogTests {
-    private enum Failure: Error { case refused(status: Int) }
+    private enum Failure: Error { case refused(status: Int), disconnected(NWError) }
 
     private let component = "EventLogTests-\(UUID().uuidString)"
 
-    @Test func できなかった理由を決まった形で出す() async throws {
+    @Test func 値とできなかった理由を決まった形で出す() async throws {
         let (reader, log) = (PackageLog(component), EventLog(component))
-        log.failed(to: "start video", Failure.refused(status: 79))
-        log.failed(to: "receive video", EyeInterruption.disconnected(.video, .posix(.ECONNRESET)))
+        log.notice("screen closed")
+        log.connecting(over: .ncm, afterFailures: 2)
+        log.changed(to: EyeStreamPhase.awaitingVideo, failing: "receive video")
+        log.changed(to: EyeStreamPhase.interrupted(.startRejected(status: 77)), failing: "receive video")
+        log.notice("received", ["event": GlassesEvent.button(.x, isPressed: true)])
+        log.failed(to: "request \(EyeCommand.setDimming(.dark))", Failure.refused(status: 79))
+        log.failed(to: "connect", Failure.disconnected(.posix(.ECONNRESET)))
         // 誤りの型が決まっていてもいなくても、ファイルの場所は出しません。
         let missing = FileManager.default.temporaryDirectory.appending(path: component)
         do { try FileManager.default.removeItem(at: missing) } catch { log.failed(to: "remove file", error) }
         log.failed(to: "write file", CocoaError(.fileWriteOutOfSpace, userInfo: [NSFilePathErrorKey: missing.path]))
         let expected = [
-            LoggedEvent(.error, "failed to start video: refused(status: 79)"),
-            LoggedEvent(.error, "failed to receive video: disconnected(EyeChannel.video, Optional(POSIXErrorCode(rawValue: 54): Connection reset by peer))"),
+            LoggedEvent(.notice, "screen closed"),
+            LoggedEvent(.notice, "connecting link=ncm failures=2"),
+            LoggedEvent(.notice, "phase changed phase=awaitingVideo"),
+            LoggedEvent(.error, "failed to receive video: startRejected(status: 77)"),
+            LoggedEvent(.notice, "received event=\"button(GlassesButton.x, isPressed: true)\""),
+            LoggedEvent(.error, "failed to request setDimming(GlassesDimming.dark): refused(status: 79)"),
+            LoggedEvent(.error, "failed to connect: disconnected(POSIXErrorCode(rawValue: 54): Connection reset by peer)"),
             LoggedEvent(.error, "failed to remove file: NSCocoaErrorDomain 4"),
             LoggedEvent(.error, "failed to write file: NSCocoaErrorDomain 640"),
         ]

@@ -135,6 +135,7 @@ public final class EyeRecorder: @unchecked Sendable {
             throw error
         }
         client.recorders.add(self)
+        Self.log.notice("recording started")
     }
 
     /// すでに何かあれば、リンクも含めて断ります。`AVAssetWriter` は、先に何もないリンクを断らず、リンクの先に新しいファイルを作ります。
@@ -151,6 +152,7 @@ public final class EyeRecorder: @unchecked Sendable {
         guard result == nil else { return }
         do {
             try discardFile()
+            Self.log.notice("recording discarded")
         } catch {
             Self.log.failed(to: "remove unfinished recording", error)
         }
@@ -271,6 +273,7 @@ public final class EyeRecorder: @unchecked Sendable {
         guard writer.status == .writing else { return settleFailure() }
         guard startTime != nil else {
             writer.cancelWriting()
+            Self.log.failed(to: "record", EyeRecordingError.noFrames)
             return settle(.failure(.noFrames))
         }
         writer.endSession(atSourceTime: lastTime + Self.frameDuration)
@@ -279,6 +282,7 @@ public final class EyeRecorder: @unchecked Sendable {
         writer.finishWriting { [self] in
             queue.async { [self] in
                 guard writer.status == .completed else { return settleFailure() }
+                Self.log.notice("recording finished")
                 settle(.success(()))
             }
         }
@@ -290,6 +294,7 @@ public final class EyeRecorder: @unchecked Sendable {
             try discardFile()
             settle(.failure(.writingFailed(writerError)))
         } catch {
+            Self.log.failed(to: "remove unfinished recording", error)
             settle(.failure(.unfinishedFileRemains(writing: writerError, removal: error as NSError)))
         }
     }

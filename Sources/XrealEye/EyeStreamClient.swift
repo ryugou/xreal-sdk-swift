@@ -7,6 +7,7 @@ import Network
 public final class EyeStreamClient: @unchecked Sendable {
     typealias StopCompletion = @Sendable (EyeStopResult) -> Void
 
+    private static let log = EventLog("EyeStreamClient")
     /// 1回に読む量（バイト）です。映像は毎秒数MB届きます。
     private static let videoReadChunk = 256 * 1024
 
@@ -92,7 +93,10 @@ public final class EyeStreamClient: @unchecked Sendable {
             wanted = false
             retry.cancel()
             setPhase(.stopped)
-            endSession(connectForStop: true, completion: completion)
+            endSession(connectForStop: true) { result in
+                Self.report(result)
+                completion?(result)
+            }
             updateTimer()
         }
     }
@@ -101,6 +105,15 @@ public final class EyeStreamClient: @unchecked Sendable {
     public func stopAndConfirm() async -> EyeStopResult {
         await withCheckedContinuation { continuation in
             stop { continuation.resume(returning: $0) }
+        }
+    }
+
+    /// 止めた結果をログに出します。メガネが撮影を続けているかもしれないときは、見つけやすいように、エラーとして出します。
+    private static func report(_ result: EyeStopResult) {
+        if case .receiveStoppedOnly(let reason) = result {
+            log.failed(to: "stop glasses", reason)
+        } else {
+            log.notice("stopped", ["result": result])
         }
     }
 
@@ -124,6 +137,7 @@ public final class EyeStreamClient: @unchecked Sendable {
             return
         }
         route = selected
+        Self.log.connecting(over: selected.link, afterFailures: retry.failures)
         let connection = selected.connection(port: selected.endpoint.videoPort)
         video = connection
         stage = .connectingVideo(deadline: deadline(timing.connectTimeout))
@@ -183,7 +197,7 @@ public final class EyeStreamClient: @unchecked Sendable {
         control = nil
         controlReady = false
         switch stage {
-        case .awaitingVideo, .streaming: break
+        case .awaitingVideo, .streaming: Self.log.failed(to: "keep control connection", reason)
         default: fail(reason)
         }
     }
@@ -389,6 +403,7 @@ public final class EyeStreamClient: @unchecked Sendable {
     private func setPhase(_ new: EyeStreamPhase) {
         guard new != phase else { return }
         phase = new
+        Self.log.changed(to: new, failing: "receive video")
         onEvent(.phase(new))
     }
 

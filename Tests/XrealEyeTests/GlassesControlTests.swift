@@ -419,4 +419,45 @@ struct GlassesControlTests {
             .displaySignal(isPresent: false), .displaySignal(isPresent: true),
         ])
     }
+
+    // MARK: - ログ
+
+    @Test func メガネの版と求めた結果と知らせをログに出し校正値は出さない() async throws {
+        let log = PackageLog("GlassesControl")
+        let (version, serialNumber) = (UUID().uuidString, UUID().uuidString)
+        let harness = try await Harness(timing: EyeHarness.timing { $0.retryDelays = [60] })
+        harness.glasses.settings.softwareVersion = version
+        harness.glasses.settings.calibration = try TestCalibration.record(replacing: "TEST-0000", with: serialNumber)
+        await harness.connect()
+        try await harness.control.setBrightness(4)
+        let calibration = try await harness.control.calibration()
+        harness.glasses.setBehavior { $0.settingReply = .reject(status: 79) }
+        await #expect(throws: GlassesControlError.rejected(status: 79)) { try await harness.control.setDimming(.dark) }
+        // 読めない応答の中身も出しません。
+        harness.glasses.setBehavior { $0.settingReply = .answer }
+        harness.glasses.settings.calibration = serialNumber
+        await #expect(throws: GlassesControlError.calibrationUnreadable(field: "")) { try await harness.control.calibration() }
+        harness.glasses.notify(0x278A, [0x1A, 0x07, 0x08, 0x03, 0x15, 0, 0, 0x3D, 0x42])
+        #expect(await waitUntil { harness.notices == [.temperature(47.25, sensor: 3)] })
+        harness.glasses.corruptControl()
+        #expect(await waitUntil { harness.phases.last != .connected })
+        harness.control.stop()
+        #expect(await waitUntil { harness.phases.last == .stopped })
+        let expected = [
+            LoggedEvent(.notice, "connecting link=ncm failures=0"),
+            LoggedEvent(.notice, "phase changed phase=connected"),
+            LoggedEvent(.notice, "answered command=setBrightness(4)"),
+            LoggedEvent(.notice, "answered command=calibration"),
+            LoggedEvent(.error, "failed to request setDimming(GlassesDimming.dark): rejected(status: 79)"),
+            LoggedEvent(.error, "failed to request calibration: calibrationUnreadable(field: \"\")"),
+            LoggedEvent(.notice, "received event=\"temperature(47.25, sensor: 3)\""),
+            LoggedEvent(.error, "failed to reach glasses: messageTooLong(kind: 10122, length: 4294967280, limit: 1048576)"),
+        ]
+        let events = try await log.expect(expected)
+        // 版は、つながるときに一度だけ出します。
+        #expect(events.filter { $0.message.contains(version) } == [LoggedEvent(.notice, "connected version=\(version)")])
+        for secret in [serialNumber, "\(calibration.leftEye.position)"] {
+            #expect(!events.contains { $0.message.contains(secret) })
+        }
+    }
 }

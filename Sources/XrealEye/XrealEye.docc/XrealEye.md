@@ -32,6 +32,7 @@ iOSアプリで、XREAL 1Sに取り付けたXREAL Eyeのカラー映像と、頭
 - メガネの版を読み取り、明るさなどを変え、ボタンや温度の知らせを受け取ります。
 - 途切れたことや、iPhoneの電池と温度の問題を画面に出す、SwiftUIの部品があります。
 - 模擬のメガネをアプリの中で動かし、1SとEyeがなくても、アプリの動きを試せます。
+- アプリのログを、起動するたびに新しいファイルに残し、メガネをつないで使っていたときの問題を、後から調べられます。
 - 外部のパッケージに依存しません。
 
 アプリの状態に合わせた開始と停止は、利用側で行います。公式のSDKにある機能のうち、どれを使えるかは <doc:UnitySDKComparison> に示します。
@@ -141,6 +142,12 @@ iOSアプリで、XREAL 1Sに取り付けたXREAL Eyeのカラー映像と、頭
 - <doc:ShowingNotices>
 - ``GlassesNoticeList``
 - ``GlassesNotice``
+
+### ログの保存
+
+- <doc:SavingLogs>
+- ``LogRecorder``
+- ``LogRecorderError``
 
 ### 途切れた理由
 

@@ -450,4 +450,21 @@ struct EyeRecorderTests {
         #expect(movie.frames.count == 1)
         #expect(abs(movie.duration - 1.0 / 30) < 0.002)
     }
+
+    @Test func 始まりと終わりをログに出す() async throws {
+        let log = PackageLog("EyeRecorder")
+        let (file, empty) = (TemporaryFile(), TemporaryFile())
+        let recorder = try EyeRecorder(to: file.url)
+        await recorder.appendAndWait(try TestPicture.split(), at: Self.time(0))
+        try await recorder.finish()
+        await #expect(throws: EyeRecordingError.noFrames) { try await EyeRecorder(to: empty.url).finish() }
+        _ = try EyeRecorder(to: empty.url)
+        let expected = [
+            LoggedEvent(.notice, "recording started"),
+            LoggedEvent(.notice, "recording finished"),
+            LoggedEvent(.error, "failed to record: noFrames"),
+            LoggedEvent(.notice, "recording discarded"),
+        ]
+        try await log.expect(expected)
+    }
 }

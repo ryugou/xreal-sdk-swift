@@ -11,6 +11,8 @@ public final class GlassesControl: @unchecked Sendable {
 
     private typealias Answer = Result<EyeControlOutcome, GlassesControlError>
 
+    private static let log = EventLog("GlassesControl")
+
     private struct Question {
         let command: EyeCommand
         /// 答えを一度だけ受け取ります。
@@ -81,19 +83,22 @@ public final class GlassesControl: @unchecked Sendable {
 
     /// メガネのソフトウェアの版を読み取ります。
     public func softwareVersion() async throws(GlassesControlError) -> String {
-        try await text(.softwareVersion)
+        try await request(.softwareVersion, reading: \.text)
     }
 
     /// メガネのDSPの版を読み取ります。
     public func dspVersion() async throws(GlassesControlError) -> String {
-        try await text(.dspVersion)
+        try await request(.dspVersion, reading: \.text)
     }
 
     /// 左右の目とEyeのカメラの、位置と向きと視野を読み取ります。
     ///
     /// メガネごとに工場で測った値で、使っている間は変わりません。約220 KBあるため、ほかの読み取りより時間がかかります。
     public func calibration() async throws(GlassesControlError) -> GlassesCalibration {
-        try GlassesCalibration(factoryRecord: try await text(.calibration))
+        try await request(.calibration) { (outcome) throws(GlassesControlError) in
+            guard let record = outcome.text else { return nil }
+            return try GlassesCalibration(factoryRecord: record)
+        }
     }
 
     /// 画面の明るさを変えます。
@@ -111,14 +116,15 @@ public final class GlassesControl: @unchecked Sendable {
 
     /// いまの画面の見せ方を読み取ります。
     public func displayMode() async throws(GlassesControlError) -> GlassesDisplayMode {
-        let value: UInt32
-        switch try await answer(to: .displayMode) {
-        case .accepted: value = 0
-        case .number(let number): value = number
-        default: throw .replyUnreadable
+        try await request(.displayMode) { outcome in
+            let value: UInt32
+            switch outcome {
+            case .accepted: value = 0
+            case .number(let number): value = number
+            default: return nil
+            }
+            return GlassesDisplayMode.allCases.first { $0.value == value }
         }
-        guard let mode = GlassesDisplayMode.allCases.first(where: { $0.value == value }) else { throw .replyUnreadable }
-        return mode
     }
 
     /// 画面の見せ方を変えます。メガネが受け付けた後、画面は約2秒途切れてから切り替わります。
@@ -126,24 +132,34 @@ public final class GlassesControl: @unchecked Sendable {
         try await change(.setDisplayMode(mode))
     }
 
-    private func text(_ command: EyeCommand) async throws(GlassesControlError) -> String {
-        guard case .text(let text) = try await answer(to: command) else { throw .replyUnreadable }
-        return text
-    }
-
     private func change(_ command: EyeCommand) async throws(GlassesControlError) {
-        guard try await answer(to: command) == .accepted else { throw .replyUnreadable }
+        try await request(command) { $0 == .accepted ? () : nil }
     }
 
-    private func answer(to command: EyeCommand) async throws(GlassesControlError) -> EyeControlOutcome {
+    /// メガネに求め、応答から値を読みます。
+    ///
+    /// - Parameter value: 読めなければ `nil` を返します。
+    private func request<Value>(
+        _ command: EyeCommand, reading value: (EyeControlOutcome) throws(GlassesControlError) -> Value?
+    ) async throws(GlassesControlError) -> Value {
         let answer = await withCheckedContinuation { continuation in
             queue.async { [self] in
                 ask(Question(command: command) { continuation.resume(returning: $0) })
             }
         }
-        let outcome = try answer.get()
-        if case .rejected(let status) = outcome { throw .rejected(status: status) }
-        return outcome
+        let result = answer.flatMap { outcome -> Result<Value, GlassesControlError> in
+            if case .rejected(let status) = outcome { return .failure(.rejected(status: status)) }
+            return Result { () throws(GlassesControlError) in
+                guard let value = try value(outcome) else { throw .replyUnreadable }
+                return value
+            }
+        }
+        // 校正値は1台ごとに違い、どのメガネかが分かるため、読み取った値は出しません。
+        switch result {
+        case .success: Self.log.notice("answered", ["command": command])
+        case .failure(let reason): Self.log.failed(to: "request \(command)", reason)
+        }
+        return try result.get()
     }
 
     // MARK: - 接続
@@ -151,6 +167,7 @@ public final class GlassesControl: @unchecked Sendable {
     private func connect() {
         do {
             let route = try EyeRoute(endpoint: endpoint, afterFailures: retry.failures)
+            Self.log.connecting(over: route.link, afterFailures: retry.failures)
             control = ControlConnection.join(route, connectTimeout: timing.connectTimeout, queue: queue) {
                 [weak self] id, event in
                 self?.controlChanged(id, event)
@@ -190,6 +207,7 @@ public final class GlassesControl: @unchecked Sendable {
     private func setPhase(_ new: GlassesControlPhase) {
         guard new != phase else { return }
         phase = new
+        Self.log.changed(to: new, failing: "reach glasses")
         onEvent(.phase(new))
     }
 
@@ -224,12 +242,14 @@ public final class GlassesControl: @unchecked Sendable {
     private func received(_ message: EyeMessage) {
         heardAt = clock.now
         if let event = GlassesEvent(message) {
+            Self.log.notice("received", ["event": event])
             onEvent(event)
             return
         }
         guard let current, let outcome = EyeControlReply(message)?.outcome(for: current.request) else { return }
         self.current = nil
         retry.succeeded()
+        if phase != .connected, let version = outcome.text { Self.log.notice("connected", ["version": version]) }
         setPhase(.connected)
         current.question?.completion(.success(outcome))
         sendNext()

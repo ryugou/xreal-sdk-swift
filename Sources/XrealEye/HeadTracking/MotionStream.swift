@@ -75,6 +75,7 @@ final class MotionStream: @unchecked Sendable {
         }
         let connection = selected.connection(port: selected.endpoint.motionPort)
         route = selected
+        HeadTracker.log.connecting(over: selected.link, afterFailures: retry.failures)
         self.connection = connection
         isReady = false
         deadline = clock.now + .seconds(timing.connectTimeout)

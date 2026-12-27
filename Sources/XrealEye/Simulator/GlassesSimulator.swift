@@ -122,12 +122,14 @@ public final class GlassesSimulator: Observable, @unchecked Sendable {
             stop()
             throw error
         }
+        Self.log.notice("started")
     }
 
     private func prepareCamera() throws(GlassesSimulatorError) {
         do {
             try drawing.sync { if camera == nil { camera = try makeCamera() } }
         } catch {
+            Self.log.failed(to: "prepare drawing", error)
             throw .drawingUnavailable(error as NSError)
         }
     }
@@ -136,6 +138,7 @@ public final class GlassesSimulator: Observable, @unchecked Sendable {
         let isInTime = opened.wait(timeout: .now() + openingTimeout) == .success
         let error = isInTime ? queue.sync { openingError } : NWError.posix(.ETIMEDOUT)
         guard let error else { return }
+        Self.log.failed(to: "listen", error)
         throw .listeningFailed(error as NSError)
     }
 
@@ -144,6 +147,8 @@ public final class GlassesSimulator: Observable, @unchecked Sendable {
     /// 頭の向き、置いた画像、メガネの設定、ケーブルの抜き差しは、次に始めるときまで残ります。
     public func stop() {
         queue.sync {
+            guard isRunning else { return }
+            Self.log.notice("stopped")
             isRunning = false
             ticker.run(false) {}
             for service in [control, video, motion] { service.close() }

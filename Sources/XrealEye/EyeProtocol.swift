@@ -255,6 +255,10 @@ enum EyeControlOutcome: Equatable, Sendable {
     case unexpectedKind(UInt16)
     /// 本体が知っている形ではありません。
     case malformed([UInt8])
+
+    var text: String? {
+        if case .text(let text) = self { text } else { nil }
+    }
 }
 
 /// 制御の応答です。本体の先頭4バイトが要求の取引番号で、続きが結果です。
