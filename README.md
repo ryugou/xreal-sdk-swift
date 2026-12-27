@@ -31,6 +31,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 - 手の関節の場所と、つまむ動きを映像から求め、手で板のボタンを押したり、板を動かしたりできます。
 - メガネの版を読み取り、明るさなどを変え、ボタンや温度の知らせを受け取ります。
 - 途切れたことや、iPhoneの電池と温度の問題を画面に出す、SwiftUIの部品があります。
+- 模擬のメガネをアプリの中で動かし、1SとEyeがなくても、アプリの動きを試せます。
 
 外部のパッケージには依存しません。公式のSDKにある機能のうち、どれを使えるかは[Unity版SDKとの機能差](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/unitysdkcomparison/)に示します。
 
@@ -49,6 +50,7 @@ XREAL社が提供または承認したものではない、非公式のライブ
 | ページ | 内容 |
 | --- | --- |
 | [はじめる](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/gettingstarted/) | パッケージの追加、必要な権限、利用例、動作の確かめ方 |
+| [メガネがなくても試す](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/simulatingglasses/) | 模擬のメガネの動かし方、映像に写すものの決め方、自動試験での使い方、実機と違うところ |
 | [写真を撮る](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/takingphotos/) | 受信中の1コマを写真にする手順と、写真アプリへの保存 |
 | [録画する](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/recordingvideo/) | 録画の始め方と終え方、音声の加え方、画像の重ね方 |
 | [頭の向きを追う](https://ryugou.github.io/xreal-sdk-swift/documentation/xrealeye/trackinghead/) | 描画での使い方、正面の合わせ直し、追い方の切り替え |

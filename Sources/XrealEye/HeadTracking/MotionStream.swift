@@ -73,7 +73,7 @@ final class MotionStream: @unchecked Sendable {
             fail(error)
             return
         }
-        let connection = selected.connection(port: endpoint.motionPort)
+        let connection = selected.connection(port: selected.endpoint.motionPort)
         route = selected
         self.connection = connection
         isReady = false

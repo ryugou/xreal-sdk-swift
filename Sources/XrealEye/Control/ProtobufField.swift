@@ -7,7 +7,7 @@ struct ProtobufField: Equatable {
     }
 
     /// 値の形を表す番号です。欄の見出しは、欄の番号を3ビット上げ、この番号を足したものです。
-    private enum WireType {
+    enum WireType {
         static let number: UInt64 = 0
         static let bytes: UInt64 = 2
         static let fixed32: UInt64 = 5

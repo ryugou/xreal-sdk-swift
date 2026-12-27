@@ -124,7 +124,7 @@ public final class EyeStreamClient: @unchecked Sendable {
             return
         }
         route = selected
-        let connection = selected.connection(port: endpoint.videoPort)
+        let connection = selected.connection(port: selected.endpoint.videoPort)
         video = connection
         stage = .connectingVideo(deadline: deadline(timing.connectTimeout))
         connection.stateUpdateHandler = { [weak self, weak connection] state in
@@ -140,7 +140,7 @@ public final class EyeStreamClient: @unchecked Sendable {
     }
 
     private func joinControl(_ route: EyeRoute) -> ControlUse {
-        ControlConnection.join(endpoint, route: route, connectTimeout: timing.connectTimeout, queue: queue) {
+        ControlConnection.join(route, connectTimeout: timing.connectTimeout, queue: queue) {
             [weak self] id, event in
             self?.controlChanged(id, event)
         }
@@ -255,6 +255,11 @@ public final class EyeStreamClient: @unchecked Sendable {
             packet = try EyeVideoPacket(message.payload)
         } catch {
             lastIssue = error
+            return
+        }
+        if packet.annexB.isEmpty, let frame = GlassesSimulator.shared.frame(capturedAt: packet.capturedAt) {
+            // 模擬のメガネは、画像を符号化せずに、撮影した時刻だけを送ります。
+            handleDecoded(.frame(frame, generation: generation))
             return
         }
         let output = parser.consume(annexB: packet.annexB)

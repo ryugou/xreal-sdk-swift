@@ -12,7 +12,7 @@ struct MotionSample: Equatable, Sendable {
 
 extension MotionSample {
     /// 本体の中の位置です。数値はリトルエンディアンです。先頭の機器番号は使いません。
-    private enum Offset {
+    enum Offset {
         static let timestamp = 0x08
         static let kind = 0x18
         static let angularVelocity = 0x1C
@@ -21,7 +21,7 @@ extension MotionSample {
     }
 
     /// 角速度と加速度の入った値の種類です。ほかに磁気（0x04）が届きます。
-    private static let motionKind: UInt32 = 0x0B
+    static let motionKind: UInt32 = 0x0B
     /// 頭では起こらない大きさの上限です。壊れた値で向きを失わないために使います。
     private static let maxAngularVelocity = 40.0
     private static let maxAcceleration = 400.0

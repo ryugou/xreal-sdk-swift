@@ -50,7 +50,7 @@ extension simd_quatf {
     private static let leastSlant: Float = 1e-4
 
     /// この場所にある板の表を、座標の中心に向ける向きです。左右には傾けません。
-    fileprivate static func facingViewer(from position: SIMD3<Float>) -> simd_quatf {
+    static func facingViewer(from position: SIMD3<Float>) -> simd_quatf {
         guard simd_length(position) > 0 else { return simd_quatf(angle: 0, axis: [0, 1, 0]) }
         let front = -simd_normalize(position)
         let side = simd_cross([0, 1, 0], front)

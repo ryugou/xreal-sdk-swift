@@ -35,7 +35,7 @@
 
 Eyeを取り付けていないと、``GlassesCalibration/camera`` は `nil` です。知らない形の校正値は読めず、``GlassesControlError/calibrationUnreadable(field:)`` を投げます。読めなかった欄（<doc:Protocol#校正値>）の名前が付きます。
 
-メガネをつながずに試すときは、代表の値 ``GlassesCalibration/typical`` を使えます。
+メガネをつながずに試すときは、模擬のメガネ（<doc:SimulatingGlasses>）か、代表の値 ``GlassesCalibration/typical`` を使えます。
 
 ## 録画に3Dの物体を重ねる
 

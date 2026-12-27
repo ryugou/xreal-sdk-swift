@@ -42,16 +42,16 @@ final class ControlConnection: @unchecked Sendable {
     private var isClosed = false
     private var transactions = EyeTransactionCounter(seed: UInt32.random(in: 1...0x7FFF_FFFF))
 
-    /// 使い始めます。開いている接続があれば分け合い、なければ `route` でつなぎます。
+    /// 使い始めます。同じ相手と開いている接続があれば分け合い、なければつなぎます。
     ///
     /// - Parameters:
     ///   - queue: 知らせを受け取る直列キューです。このキューの中から呼びます。
     ///   - handler: 知らせを届いた順に受け取ります。最初の値は、返した ``ControlUse`` の番号です。使い終えた後にも、それまでの知らせが届くことがあります。
     static func join(
-        _ endpoint: EyeEndpoint, route: EyeRoute, connectTimeout: TimeInterval, queue: DispatchQueue,
+        _ route: EyeRoute, connectTimeout: TimeInterval, queue: DispatchQueue,
         handler: @escaping @Sendable (Int, ControlEvent) -> Void
     ) -> ControlUse {
-        let peer = Peer(host: endpoint.host, port: endpoint.controlPort)
+        let peer = Peer(host: route.endpoint.host, port: route.endpoint.controlPort)
         return lock.withLock {
             let shared = opened[peer] ?? open(peer, route: route, connectTimeout: connectTimeout)
             lastID += 1

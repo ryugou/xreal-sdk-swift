@@ -205,7 +205,7 @@ let pointer = GlassesPointer { [head] interval in head.pose(predicting: interval
 
 ## シミュレータで試す
 
-シミュレータには、iPhoneの向きが届きません。決めた方向を渡すと、印の出方と、ボタンを押したときの動きを確かめられます。外部の画面をつなぐ手順は、<doc:ShowingOnGlasses> に記載します。
+シミュレータには、iPhoneの向きが届きません。決めた方向を渡すと、印の出方と、ボタンを押したときの動きを確かめられます。頭の向きで指すときは、模擬のメガネ（<doc:SimulatingGlasses>）の頭を動かします。外部の画面をつなぐ手順は、<doc:ShowingOnGlasses> に記載します。
 
 ```swift
 let pointer = GlassesPointer { _ in [0.1, -0.1, -1] }

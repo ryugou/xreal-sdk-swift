@@ -151,7 +151,7 @@ public final class GlassesControl: @unchecked Sendable {
     private func connect() {
         do {
             let route = try EyeRoute(endpoint: endpoint, afterFailures: retry.failures)
-            control = ControlConnection.join(endpoint, route: route, connectTimeout: timing.connectTimeout, queue: queue) {
+            control = ControlConnection.join(route, connectTimeout: timing.connectTimeout, queue: queue) {
                 [weak self] id, event in
                 self?.controlChanged(id, event)
             }
