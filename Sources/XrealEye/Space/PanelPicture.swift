@@ -11,18 +11,33 @@ struct PanelPicture: @unchecked Sendable {
 
     /// 板の中の位置を、空間か頭の座標に直す行列です。板の中の位置は、中心を原点とし、幅と高さを1とします。
     var transform: simd_float4x4 {
-        let pixels = area(for: 0).size * [Float(content.texture.width), Float(content.texture.height)]
+        let pixels = placement.area(for: 0).size * [Float(content.texture.width), Float(content.texture.height)]
         let height = placement.height ?? placement.width * pixels.y / pixels.x
         let orientation = placement.orientation ?? .facingViewer(from: placement.position)
         return simd_float4x4(orientation: orientation, position: placement.position)
             * simd_float4x4(diagonal: [placement.width, height, 1, 1])
     }
 
+    /// 座標の中心から見て、この方向にある板の場所です。板から外れていれば `nil` です。
+    ///
+    /// - Parameter direction: 空間か頭の座標での方向です。長さは1です。
+    /// - Returns: 片目に見せる画像の中の位置と、中心からの距離です。位置は、左上を(0, 0)、右下を(1, 1)とします。
+    func place(toward direction: SIMD3<Float>) -> (point: SIMD2<Float>, distance: Float)? {
+        let columns = transform.columns
+        let (side, up, middle) = (simd_make_float3(columns.0), simd_make_float3(columns.1), simd_make_float3(columns.3))
+        // 中心からの線が、板の面に当たる位置です。面と平行なら、答えは数になりません。
+        let hit = simd_float3x3(side, up, -direction).inverse * -middle
+        guard abs(hit.x) <= 0.5, abs(hit.y) <= 0.5, hit.z > 0 else { return nil }
+        return ([hit.x + 0.5, 0.5 - hit.y], hit.z)
+    }
+}
+
+extension GlassesPanel.Placement {
     /// この目に見せる、画像の中の範囲です。左上を(0, 0)、右下を(1, 1)とします。
     ///
     /// - Parameter eye: 左目と、両目に同じ画面を見せるときは0、右目は1です。
     func area(for eye: Int) -> (origin: SIMD2<Float>, size: SIMD2<Float>) {
-        switch placement.stereoLayout {
+        switch stereoLayout {
         case nil: ([0, 0], [1, 1])
         case .sideBySide: ([Float(eye) / 2, 0], [0.5, 1])
         case .topAndBottom: ([0, Float(eye) / 2], [1, 0.5])

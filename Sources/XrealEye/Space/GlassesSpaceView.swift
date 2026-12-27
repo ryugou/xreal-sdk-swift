@@ -30,6 +30,13 @@ public struct GlassesSpaceView: View {
         SpaceSurface(content: content)
     }
 
+    /// 指した先に印を出し、板に置いた `Button` を押せるようにします。
+    public func pointer(_ pointer: GlassesPointer) -> GlassesSpaceView {
+        var view = self
+        view.content.pointer = pointer
+        return view
+    }
+
     /// 画面への出し方を計測し、約1秒ごとに値を渡します。付けなければ、計測しません。
     public func onMetrics(_ action: @escaping @MainActor (GlassesSpaceMetrics) -> Void) -> GlassesSpaceView {
         var view = self

@@ -41,6 +41,7 @@ public final class GlassesPanel: @unchecked Sendable {
         var stereoLayout: StereoLayout?
         var isFixedToHead = false
         var isBehindObjects = false
+        var isPointable = true
 
         init(position: SIMD3<Float>, width: Float) throws(GlassesPanelError) {
             self.position = position
@@ -68,6 +69,8 @@ public final class GlassesPanel: @unchecked Sendable {
     }
 
     private let source: @Sendable (_ displayTime: TimeInterval) -> CVPixelBuffer?
+    /// 映しているSwiftUIの表示の中の `Button` です。
+    private let buttons: PanelButtons?
     private let image = PanelImage()
     private let lock = NSLock()
     private var placement: Placement
@@ -81,7 +84,7 @@ public final class GlassesPanel: @unchecked Sendable {
     public convenience init(
         position: SIMD3<Float>, width: Float, image: @escaping @Sendable (TimeInterval) -> CVPixelBuffer?
     ) throws(GlassesPanelError) {
-        self.init(try Placement(position: position, width: width), source: image)
+        self.init(try Placement(position: position, width: width), buttons: nil, source: image)
     }
 
     /// SwiftUIの表示を映す板です。
@@ -101,11 +104,14 @@ public final class GlassesPanel: @unchecked Sendable {
         let points = points ?? CGFloat(width) * 1000
         guard points.isPositiveFinite else { throw .invalidPoints(points) }
         let content = PanelContent(width: points) { AnyView(content()) }
-        self.init(placement) { _ in content.latest }
+        self.init(placement, buttons: content.buttons) { _ in content.latest }
     }
 
-    private init(_ placement: Placement, source: @escaping @Sendable (TimeInterval) -> CVPixelBuffer?) {
+    private init(
+        _ placement: Placement, buttons: PanelButtons?, source: @escaping @Sendable (TimeInterval) -> CVPixelBuffer?
+    ) {
         self.placement = placement
+        self.buttons = buttons
         self.source = source
     }
 
@@ -170,6 +176,31 @@ public final class GlassesPanel: @unchecked Sendable {
     public var isBehindObjects: Bool {
         get { lock.withLock { placement.isBehindObjects } }
         set { lock.withLock { placement.isBehindObjects = newValue } }
+    }
+
+    /// ``GlassesPointer`` で指せるかどうかです。初めは `true` です。
+    ///
+    /// `false` なら、奥にあるものを指します。字幕など、操作しないものを映すときに使います。
+    public var isPointable: Bool {
+        get { lock.withLock { placement.isPointable } }
+        set { lock.withLock { placement.isPointable = newValue } }
+    }
+
+    /// 指しているところを、映している表示に伝えます。
+    ///
+    /// - Parameter place: 片目に見せる画像の中の位置です。左上を(0, 0)、右下を(1, 1)とします。指していなければ `nil` です。
+    func point(at place: SIMD2<Float>?) { buttons?.point(at: place.map(wholePlace)) }
+
+    /// この場所の `Button` を押します。
+    ///
+    /// - Returns: `Button` がなければ `false` です。
+    @MainActor
+    func press(at place: SIMD2<Float>) -> Bool { buttons?.press(at: wholePlace(place)) ?? false }
+
+    /// 片目に見せる画像の中の位置を、左右の目の画像を並べた全体の中の位置に直します。
+    private func wholePlace(_ place: SIMD2<Float>) -> SIMD2<Float> {
+        let area = lock.withLock { placement }.area(for: 0)
+        return area.origin + place * area.size
     }
 
     /// この時刻に出す画像と形です。まだ画像を受け取っていなければ `nil` です。

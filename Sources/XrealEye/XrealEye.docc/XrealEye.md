@@ -26,6 +26,7 @@ iOSアプリで、XREAL 1Sに取り付けたXREAL Eyeのカラー映像と、頭
 - 左右の目に別の画像を出し、3Dの物体を立体で見せられます。描いた後に頭が動いた分は、画面に出す直前に補正します。
 - 動画、カメラの映像、SwiftUIの表示を映した板を、空間か頭に固定してメガネに出せます。
 - 描く時間と、画面の更新に間に合わなかった回数を計測できます。
+- iPhoneを向けた先に印を出し、板のボタンや3Dの物体を選べます。
 - メガネの版を読み取り、明るさなどを変え、ボタンや温度の知らせを受け取ります。
 - 途切れたことや、iPhoneの電池と温度の問題を画面に出す、SwiftUIの部品があります。
 - 外部のパッケージに依存しません。
@@ -80,6 +81,14 @@ iOSアプリで、XREAL 1Sに取り付けたXREAL Eyeのカラー映像と、頭
 - ``HeadPose``
 - ``GazeSelector``
 - ``GazeSelectorError``
+
+### iPhoneでの操作
+
+- <doc:PointingWithPhone>
+- ``PhoneTracker``
+- ``PhonePose``
+- ``GlassesPointer``
+- ``GlassesPointerError``
 
 ### 位置合わせ
 

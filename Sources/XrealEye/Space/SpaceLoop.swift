@@ -12,6 +12,8 @@ struct SpaceContent: Sendable {
     var panels: [GlassesPanel] = []
     /// 画像を描く処理です。板だけを出すときは `nil` です。
     let draw: (@MainActor (GlassesSpaceFrame) async -> Void)?
+    /// 指した先に印を出すものです。
+    var pointer: GlassesPointer?
     /// 計測した値を渡す処理です。`nil` なら、計測しません。
     var onMetrics: (@MainActor (GlassesSpaceMetrics) -> Void)?
 }
@@ -53,6 +55,7 @@ final class SpaceLoop: @unchecked Sendable {
         condition.withLock {
             // 受け取る処理を付けたときから、計測を始めます。
             if self.content.onMetrics == nil { meter = SpaceMeter() }
+            if self.content.pointer !== content.pointer { self.content.pointer?.clear() }
             self.content = content
             // 描かなくなったら、描き終えた画像も、描いている間の画像も捨てます。
             if content.draw == nil, pool != nil { (pool, latest) = (SpacePicturePool(device: compositor.device), nil) }
@@ -66,7 +69,10 @@ final class SpaceLoop: @unchecked Sendable {
 
     /// 画面から外れたときに呼びます。画像を捨て、使い回していたテクスチャを手放します。
     func close() {
-        condition.withLock { (pool, latest) = (nil, nil) }
+        condition.withLock {
+            (pool, latest) = (nil, nil)
+            content.pointer?.clear()
+        }
     }
 
     /// 画面を1回更新します。
@@ -135,16 +141,22 @@ final class SpaceLoop: @unchecked Sendable {
         onto screen: any MTLTexture, deadline: TimeInterval, displayTime: TimeInterval,
         present: (any MTLCommandBuffer) -> Void
     ) {
-        // 板の画像は、利用側の処理から受け取ります。処理が描く内容に触れても止まらないよう、`condition` を持たずに呼びます。
-        let panels = condition.withLock { content.panels }.compactMap { $0.picture(at: displayTime, device: compositor.device) }
-        let (drawn, screens, pose, onMetrics) = condition.withLock {
+        // 板の画像と指す方向は、利用側の処理から受け取ります。処理が描く内容に触れても止まらないよう、`condition` を持たずに呼びます。
+        let (sources, pointer) = condition.withLock { (content.panels, content.pointer) }
+        let panels = sources.compactMap { panel in
+            panel.picture(at: displayTime, device: compositor.device).map { (panel: panel, picture: $0) }
+        }
+        let direction = pointer?.direction(after: displayTime - CACurrentMediaTime())
+        let (drawn, screens, pose, onMetrics, mark) = condition.withLock {
             defer { latest?.drawingTime = nil }
-            return (latest, layout(for: screen).screens, pose(at: displayTime), content.onMetrics)
+            let pose = pose(at: displayTime)
+            return (latest, layout(for: screen).screens, pose, content.onMetrics, point(pointer, toward: direction, at: panels, for: pose))
         }
         let update = SpaceUpdate(
             deadline: deadline, displayTime: displayTime, posedTime: CACurrentMediaTime(), drawingTime: drawn?.drawingTime)
+        let pictures = panels.map(\.picture) + (mark.map { [$0] } ?? [])
         do {
-            try compositor.compose(drawn?.picture, panels, on: screens, for: pose, onto: screen) { commands in
+            try compositor.compose(drawn?.picture, pictures, on: screens, for: pose, onto: screen) { commands in
                 commands.addCompletedHandler { [self] in noteShown($0.error) }
                 if let onMetrics { measure(update, by: commands, onMetrics) }
                 present(commands)
@@ -157,6 +169,20 @@ final class SpaceLoop: @unchecked Sendable {
     /// 画面に出した結果をログに反映します。GPUの失敗は、命令を送った後に分かります。
     private func noteShown(_ error: (any Error)?) {
         condition.withLock { showing.report(error) }
+    }
+
+    /// 指しているものを調べ、印を返します。`condition` を持っている間に呼びます。
+    private func point(
+        _ pointer: GlassesPointer?, toward direction: SIMD3<Float>?, at panels: [(panel: GlassesPanel, picture: PanelPicture)],
+        for pose: HeadPose
+    ) -> PanelPicture? {
+        // 画面から外れた後と、付け替えた後に届いた更新では、指しません。
+        guard let pointer, pointer === content.pointer, pool != nil else { return nil }
+        guard let direction else {
+            pointer.clear()
+            return nil
+        }
+        return pointer.point(toward: direction, at: panels, for: pose, device: compositor.device)
     }
 
     /// 画面に出す命令をGPUが終えたら、計測に加えます。

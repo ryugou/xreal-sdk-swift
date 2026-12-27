@@ -8,7 +8,7 @@
 | --- | --- |
 | 目的 | 左右の目の画像を描く手順、メガネの画面を3Dに切り替える手順、描く量の決め方を示します。 |
 | 読む人 | 3Dの物体をメガネに見せるアプリの開発者です。 |
-| 範囲 | ``GlassesSpaceView`` で3Dの物体を描く方法です。動画や文字を出す方法は <doc:ShowingPanels> に、カメラの映像から物体の場所を決める方法は <doc:AligningWithCamera> に記載します。 |
+| 範囲 | ``GlassesSpaceView`` で3Dの物体を描く方法です。動画や文字を出す方法は <doc:ShowingPanels> に、物体を選ばせる方法は <doc:PointingWithPhone> に、カメラの映像から物体の場所を決める方法は <doc:AligningWithCamera> に記載します。 |
 | 関連文書 | ``GlassesSpaceView``、<doc:ShowingPanels>、<doc:ShowingOnGlasses>、<doc:TrackingHead>、<doc:ControllingGlasses> |
 
 ``GlassesSpaceView`` は、メガネの画面が更新されるたびに、左右の目の視点、描く先のテクスチャ、画面に出る時刻の頭の姿勢を渡して、アプリの描く処理を呼びます。描き終えた画像は、部品が左右に並べ、描いた後に頭が動いた分を補正して画面に出します。

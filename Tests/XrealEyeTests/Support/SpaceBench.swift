@@ -13,11 +13,13 @@ final class SpaceBench: @unchecked Sendable {
     init(
         width: Int, height: Int, displayMode: GlassesDisplayMode, calibration: GlassesCalibration = .typical,
         compositor: SpaceCompositor? = nil, pose: PoseScript = PoseScript(nil), panels: [GlassesPanel] = [],
+        pointer: GlassesPointer? = nil,
         draw: (@MainActor (GlassesSpaceFrame) async -> Void)? = nil
     ) throws {
         screen = try TestTexture(width: width, height: height, pixelFormat: SpaceCompositor.screenFormat)
         loop = SpaceLoop(
-            SpaceContent(calibration: calibration, displayMode: displayMode, pose: pose.answer, panels: panels, draw: draw),
+            SpaceContent(
+                calibration: calibration, displayMode: displayMode, pose: pose.answer, panels: panels, draw: draw, pointer: pointer),
             compositor: try compositor ?? SpaceCompositor.shared.get())
         loop.open()
     }

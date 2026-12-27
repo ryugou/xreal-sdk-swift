@@ -82,6 +82,10 @@ struct HeadPoseModel {
 extension simd_quatd {
     /// 近い方に回ったときの角度（rad）です。
     var shortestAngle: Double { 2 * asin(min(simd_length(imag), 1)) }
+
+    init(_ value: simd_quatf) {
+        self.init(vector: SIMD4<Double>(value.vector))
+    }
 }
 
 extension simd_quatf {

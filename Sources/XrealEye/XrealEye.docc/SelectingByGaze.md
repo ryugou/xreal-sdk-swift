@@ -103,3 +103,5 @@ var gaze = try GazeSelector<String>(dwell: 0.7)
 ## ほかの操作と組み合わせる
 
 見続ける代わりに、iPhoneの画面に触れたときなどに選ぶこともできます。そのときに見ているものを ``GazeSelector/target`` で読み取ります。
+
+メガネに出した板（<doc:ShowingPanels>）のボタンを選ぶときは、``GlassesPointer`` に頭の向きを渡します（<doc:PointingWithPhone>）。

@@ -9,7 +9,7 @@
 | 目的 | 板の作り方と、場所、大きさ、重なり方の決め方を示します。 |
 | 読む人 | 動画や字幕、案内などをメガネに出すアプリの開発者です。 |
 | 範囲 | ``GlassesPanel`` の使い方です。メガネの設定と、3Dの物体の描き方は、<doc:DrawingInSpace> に記載します。 |
-| 関連文書 | ``GlassesPanel``、``GlassesSpaceView``、<doc:DrawingInSpace>、<doc:TrackingHead> |
+| 関連文書 | ``GlassesPanel``、``GlassesSpaceView``、<doc:PointingWithPhone>、<doc:DrawingInSpace>、<doc:TrackingHead> |
 
 板は、``GlassesSpaceView`` に渡して出します。画面を更新するたびに、元の画像から直接画面に出すため、3Dの物体に貼って描くより細部がはっきりします。メインスレッドや3Dの描画が遅れている間も、板の映像と位置は更新し続けます。
 
@@ -214,7 +214,7 @@ GlassesSpaceView(tracker: tracker, panels: [movie.panel, sign], draw: drawer.dra
 ## 制約
 
 - 1枚の板の一部だけを、物体の手前に出すことはできません。物体と板の距離は比べないためです。
-- 板への操作は受け付けません。操作する部品は、iPhoneの画面に置きます。
+- 板の部品のうち、操作できるのは `Button` だけです。iPhoneなどで指して押します（<doc:PointingWithPhone>）。
 - 曲がった板は作れません。
 - 縦か横が16,384画素（iOSシミュレータでは8,192画素）を超える画像は映せません。前の画像を出し続け、理由をログに出します。
 - 板の裏からは、左右が逆の画像が見えます。
