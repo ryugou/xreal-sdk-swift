@@ -22,8 +22,9 @@ check:
 	$(XCODEBUILD) -destination 'generic/platform=iOS' build
 
 # 公開する文書のサイトを $(SITE) に作り、$(SITE_ARCHIVE) にまとめます。公開の手順は CONTRIBUTING.md に記載しています。
+# SwiftUIのViewなどから引き継いだメンバーのページは作りません。
 docs:
-	$(XCODEBUILD) -destination 'generic/platform=iOS' docbuild DOCC_HOSTING_BASE_PATH=xreal-sdk-swift OTHER_DOCC_FLAGS='--warnings-as-errors --experimental-transform-for-static-hosting-with-content'
+	$(XCODEBUILD) -destination 'generic/platform=iOS' docbuild DOCC_HOSTING_BASE_PATH=xreal-sdk-swift OTHER_SWIFT_FLAGS='$$(inherited) -Xfrontend -symbol-graph-skip-synthesized-members' OTHER_DOCC_FLAGS='--warnings-as-errors --experimental-transform-for-static-hosting-with-content'
 	printf '%s\n' '<!doctype html>' '<html lang="ja">' '<meta charset="utf-8">' '<title>XrealEye</title>' '<meta http-equiv="refresh" content="0; url=documentation/xrealeye/">' '<p><a href="documentation/xrealeye/">XrealEyeの文書</a></p>' > $(SITE)/index.html
 	rm -f $(SITE)/index/data.mdb $(SITE)/index/navigator.index $(SITE)/index/availability.index
 	tar --no-xattrs --no-mac-metadata --no-fflags --uid 0 --gid 0 --numeric-owner -czf $(SITE_ARCHIVE) -C $(SITE) .
