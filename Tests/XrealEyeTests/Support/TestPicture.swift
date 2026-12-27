@@ -98,7 +98,8 @@ enum TestPicture {
         return try #require(created)
     }
 
-    private static func blank(width: Int, height: Int) throws -> CVPixelBuffer {
+    /// どの画素も0の画像です。
+    static func blank(width: Int, height: Int) throws -> CVPixelBuffer {
         var created: CVPixelBuffer?
         let attributes: [CFString: Any] = [
             kCVPixelBufferIOSurfacePropertiesKey: [String: Any](), kCVPixelBufferMetalCompatibilityKey: true,

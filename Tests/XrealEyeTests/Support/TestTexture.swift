@@ -1,4 +1,5 @@
 import CoreGraphics
+import CoreVideo
 import Foundation
 import Metal
 import Testing
@@ -12,6 +13,8 @@ struct PixelWork {
     static let drawing = PixelWork(label: "test.drawing")
     /// 描いた結果を調べる計算です。
     static let checking = PixelWork(label: "test.checking")
+    /// カメラの映像を作る計算です。時間がかかるため、画面に出す期限のある `drawing` とは分けます。
+    static let filming = PixelWork(label: "test.filming")
 
     private let queue: DispatchQueue
 
@@ -65,6 +68,17 @@ struct TestTexture: @unchecked Sendable {
         texture.getBytes(
             &bytes, bytesPerRow: 4 * texture.width, from: MTLRegionMake2D(0, 0, texture.width, texture.height), mipmapLevel: 0)
         return bytes
+    }
+
+    /// いまの内容を写した画像です。
+    func picture() throws -> CVPixelBuffer {
+        let picture = try TestPicture.blank(width: texture.width, height: texture.height)
+        CVPixelBufferLockBaseAddress(picture, [])
+        defer { CVPixelBufferUnlockBaseAddress(picture, []) }
+        texture.getBytes(
+            try #require(CVPixelBufferGetBaseAddress(picture)), bytesPerRow: CVPixelBufferGetBytesPerRow(picture),
+            from: MTLRegionMake2D(0, 0, texture.width, texture.height), mipmapLevel: 0)
+        return picture
     }
 
     /// 範囲の中の、この色の画素の中心です。左下を(0, 0)、右上を(1, 1)とします。

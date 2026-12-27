@@ -37,7 +37,7 @@
 | [頭の動きの追跡](https://docs.xreal.com/Getting%20Started%20with%20XREAL%20SDK) | 6DoF、3DoF、0DoF、揺れを抑えた0DoFを切り替えます。Oneシリーズの6DoFには、[Eyeが必要](https://docs.xreal.com/Release%20Note/XREAL%20SDK%203.1.0)です。 | 一部を使えます。``HeadTracker`` で、3DoF、0DoF、揺れを抑えた0DoFを切り替えます。頭の位置を追う6DoFは使えません。 |
 | [原点の合わせ直し](https://docs.xreal.com/Camera/Camera) | いまの頭の位置と向きを、仮想空間の原点にします。 | 使えます。``HeadTracker/recenter(keepsHorizon:)`` で、いまの頭の向きを正面にします。位置は扱いません。 |
 | [平面の検出](https://docs.xreal.com/Plane%20Detection) | 床や机、壁などの水平・垂直の面を見つけて追跡します。 | 使えません。 |
-| [画像の追跡](https://docs.xreal.com/Image%20Tracking/intro) | 登録した画像を見つけて追跡します。専用カードの[XREAL Markers](https://docs.xreal.com/Image%20Tracking/Marker)にも対応します。 | 使えません。 |
+| [画像の追跡](https://docs.xreal.com/Image%20Tracking/intro) | 登録した画像を見つけて追跡します。専用カードの[XREAL Markers](https://docs.xreal.com/Image%20Tracking/Marker)にも対応します。 | 使えます。``ImageTracker`` が、登録した画像の場所と向きを求めます（<doc:TrackingImages>）。同時に追うのは、Unity版と同じ1枚です。XREAL Markersの画像は含めていないため、使うときは利用側で登録します。 |
 | [深度メッシュ](https://docs.xreal.com/Depth%20Mesh/NormalMesh) | 周囲の形を3Dメッシュにし、遮蔽や衝突の判定に使います。 | 使えません。 |
 | [メッシュの分類](https://docs.xreal.com/Depth%20Mesh/MeshClassification) | メッシュを、壁、床、天井、机などの10種類に分けます。 | 使えません。 |
 | [空間アンカー](https://docs.xreal.com/Spatial%20Anchor/Anchors) | 現実の位置に仮想の物体を固定し、保存と読み込みをします。周囲の読み取りの品質も示します。 | 使えません。 |
